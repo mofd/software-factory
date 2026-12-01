@@ -1,6 +1,6 @@
 # Spezifikation: SoftwareFactory mit OpenCode und Matt Pocock
 
-Stand: 30. November 2026
+Stand: 1. Dezember 2026
 
 ## 1. Ziel und Betriebsmodell
 
@@ -14,13 +14,15 @@ Der Factory-Rechner bleibt bis zum ersten getesteten Release unverändert. Die s
 
 | Thema | Entscheidung |
 | --- | --- |
-| Erste Ziel-Runtime | OpenCode |
-| Alternative | Claude Code bleibt auswählbar |
+| Agent-Harness | OpenCode ist die einzige und durchgängige Harness-/Orchestrierungsschicht |
+| Provider und Modelle | Über OpenCode frei und unabhängig auswählbar; die Factory ist nicht an einen Anbieter gebunden |
+| Claude | Claude ist eine Provideroption innerhalb von OpenCode, keine alternative Factory-Runtime |
+| Providerzugänge | Providerspezifisch und nur bei Auswahl des jeweiligen Providers erforderlich; es gibt keinen universellen OpenCode-Schlüssel |
 | Ziel-Standardworkflow | Matt Pocock |
 | Weiterer Workflow | Starter-Kit bleibt auswählbar |
 | Auswahl des Workflows | Global für die gesamte Factory, nicht pro Projekt |
 | Lokale interaktive Vorbereitung | Nur OpenCode |
-| Modellzugang | Die in OpenCode eingerichteten Anbieter und Modellzugänge nutzen |
+| Modellzugang | Die in OpenCode eingerichteten Anbieter und Modellzugänge nutzen; beispielsweise Claude Agent mit Claude-Abo oder direkte Anbieter-APIs |
 | Vercel AI Gateway | Keine Voraussetzung der ersten Version; gegebenenfalls später evaluieren |
 | Anfängliches Monatsbudget | 20 EUR für API-Nutzung; die Eingabe „20“ wurde im Gespräch als Euro festgehalten |
 | Erstes Referenzprojekt | Angular-PWA mit Kotlin und Spring Boot |
@@ -28,7 +30,20 @@ Der Factory-Rechner bleibt bis zum ersten getesteten Release unverändert. Die s
 | Entwicklungsprinzipien | KISS, YAGNI, SOLID, DRY, Kosteneffizienz, Upstream-Kompatibilität |
 | Review und Merge | Durch den Menschen, kein automatischer Merge in den Standardbranch |
 
-Noch nicht beschlossen sind konkrete Anbieter und Modelle, Modell-Routing, Budgetdurchsetzung, Parallelitätsgrenzen, genaue OpenCode-Version sowie die endgültige Adapter-Schnittstelle. Diese Punkte sind vor ihrer Implementierung zu konkretisieren.
+Noch nicht beschlossen sind konkrete Anbieter und Modelle, Modell-Routing, Budgetdurchsetzung, Parallelitätsgrenzen, genaue OpenCode-Version sowie die endgültige Harness-Schnittstelle. Diese Punkte sind vor ihrer Implementierung zu konkretisieren.
+
+### Verbindliche Abgrenzung von Harness und Provider
+
+OpenCode ist bei lokaler Vorbereitung, regulären Factory-Jobs, Abnahme und Verbesserungs-Läufen immer das Harness. Es steuert Agenten, Werkzeuge, Berechtigungen, Skills, Sitzungen und das Ergebnisformat. Ein Providerwechsel darf diesen Ablauf nicht durch einen zweiten Harness-Pfad ersetzen.
+
+Provider und Modell werden unabhängig davon über OpenCode ausgewählt. Mögliche Zugangswege sind unter anderem:
+
+- `claude-agent/...`: OpenCode verwendet Claude Code als Modellzugang mit einer dafür geeigneten Claude-Anmeldung, beispielsweise einem Claude-Abo.
+- ein direkter Anthropic-Provider in OpenCode mit dessen eigener Authentifizierung;
+- weitere von OpenCode unterstützte Provider mit deren jeweils eigener Authentifizierung;
+- OpenCode Models nur dann, wenn dieser Provider ausdrücklich gewählt und dafür ein OpenCode-Console-Zugang eingerichtet wurde.
+
+Ein `OPENCODE_API_KEY` ist daher **keine allgemeine Voraussetzung für OpenCode** und kann insbesondere keine Claude-Anmeldung ersetzen. Umgekehrt darf die Factory keine Claude-Anmeldung verlangen, wenn ein anderer Provider ausgewählt ist. Provider-Anmeldungen müssen in der Umgebung verfügbar sein, in der OpenCode läuft; bei containerisierten Jobs ist dafür eine sichere und ausdrücklich definierte Übergabe oder persistente Anmeldung nötig.
 
 ## 3. Bestehende Architektur: geprüfter Ausgangspunkt
 
@@ -60,11 +75,13 @@ Noch nicht beschlossen sind konkrete Anbieter und Modelle, Modell-Routing, Budge
 ### Agentenanbindung
 
 - Bestehenden Runner und Phasenablauf möglichst erhalten.
-- Aufruf, Authentifizierung, Skill-Bereitstellung und Ergebnisaufbereitung austauschbar machen; OpenCode zuerst implementieren, Claude als Alternative erhalten.
-- Workflow-Ablauf von den konkreten CLI-Details trennen. Keine große Plugin-Plattform ohne konkreten Bedarf bauen.
-- Laufresultate, Fehler, Dauer, Modell und Kosten so aufbereiten, dass der Runner beide Runtimes auswerten kann. Fehlende Kosteninformationen dürfen nicht stillschweigend als kostenlose Nutzung gelten.
+- Alle Agentenläufe über OpenCode ausführen; keinen separaten Claude-Harness oder allgemeinen Runtime-Umschalter einführen.
+- Provider- und Modellwahl von Workflow und Harness trennen. Ein Anbieterwechsel darf keinen eigenen Ablauf im Runner erfordern.
+- Providerspezifische Authentifizierung sicher an OpenCode anbinden, ohne einen bestimmten Provider oder `OPENCODE_API_KEY` generell vorauszusetzen. Nicht ausgewählte Provider dürfen keine Zugangsdaten verlangen.
+- Workflow-Ablauf von konkreten Provider- und Modell-Details trennen. Keine große Plugin-Plattform ohne konkreten Bedarf bauen.
+- Laufresultate, Fehler, Dauer, Modell, Provider und Kosten aus der OpenCode-Ausgabe providerunabhängig aufbereiten. Fehlende Kosteninformationen dürfen nicht stillschweigend als kostenlose Nutzung gelten.
 - Einzelne Schritte eines Auftrags und gegebenenfalls Unteragenten bei Fehlerbehandlung und Kosten berücksichtigen.
-- Den Verbesserungs-Lauf bei der Umstellung ausdrücklich berücksichtigen; eine verbleibende Claude-Pflicht darf nicht versehentlich den OpenCode-Betrieb blockieren.
+- Den Verbesserungs-Lauf bei der Umstellung ausdrücklich berücksichtigen; auch er muss OpenCode verwenden und darf keine versteckte Claude-Pflicht behalten.
 
 ### Matt-Pocock-Workflow
 
@@ -80,7 +97,8 @@ Noch nicht beschlossen sind konkrete Anbieter und Modelle, Modell-Routing, Budge
 ### Modelle, Budget und Ressourcen
 
 - Günstige Modelle anhand der tatsächlich benötigten Fähigkeiten und gemessener Qualität auswählen, nicht allein anhand des Tokenpreises.
-- Die Factory nutzt die in OpenCode eingerichteten Anbieter und Modellzugänge. Die Anbieteranbindung und Authentifizierung übernimmt OpenCode; die Factory benötigt dafür keine eigene anbieterspezifische Anbindungslogik. Noch kein Anbieter festgelegt.
+- Die Factory nutzt die in OpenCode eingerichteten Anbieter und Modellzugänge. OpenCode bleibt unabhängig vom gewählten Provider das Harness; die Factory soll keine parallelen Provider-CLI-Abläufe implementieren. Noch kein Anbieter festgelegt.
+- Zugangsdaten und Kostenmodelle bleiben providerspezifisch. Ein Claude-Abo, ein Anthropic-API-Key und ein OpenCode-Console-Key sind unterschiedliche Zugangswege und dürfen weder gleichgesetzt noch ohne ausdrückliche Entscheidung gegeneinander ausgetauscht werden.
 - 20 EUR Monatsbudget bei Planung und Betrieb berücksichtigen. Vor Implementierung definieren: Abrechnungszeitraum, Währungsumrechnung, Sicherheitsreserve, Verhalten laufender Jobs am Limit und Kosten von Unteragenten/Wiederholungen.
 - Budgetkontrolle muss verhindern, dass die Factory unbegrenzt weitere kostenpflichtige Aufträge startet. Ein garantiertes externes Rechnungslimit darf nur behauptet werden, wenn auch die Anbietermechanismen dies sicherstellen.
 - Parallelität innerhalb eines Pocock-Auftrags getrennt von gleichzeitig laufenden Factory-Containern begrenzen; das bestehende `maxParallel` deckt nicht automatisch Unteragenten ab.
@@ -111,18 +129,19 @@ Vor Implementierung die Dokumentation mit der konkret gewählten OpenCode-/GitHu
 ## 6. Noch zu klärende Implementierungsentscheidungen
 
 1. Versionen und Installationsweg für lokale Tests sowie das Linux-Job-Image; Kompatibilität mit Mac- und Factory-Rechner-Architektur.
-2. OpenCode-Aufruf, unbeaufsichtigte Berechtigungen, Systemanweisungen, zuverlässiger Abschluss/Fehlernachweis und normalisiertes Ergebnisformat.
+2. Einheitlicher OpenCode-Aufruf, unbeaufsichtigte Berechtigungen, Systemanweisungen, zuverlässiger Abschluss/Fehlernachweis und normalisiertes providerunabhängiges Ergebnisformat.
 3. Expliziter Aufruf von Pocock-Skills, Umgang mit deren Metadaten, Unteragenten und Worktrees.
 4. Zuverlässige Wiederaufnahme von Ticketzerlegung und Umsetzung; insbesondere noch offene Tickets, deren Änderungen bereits integriert wurden.
 5. Anbieter, Modelle, Modellwahl je Phase, Eskalation, Budgetdurchsetzung und Parallelitätsgrenzen.
-6. Konfigurationsmigration: bestehende Claude-/Starter-Kit-Installation gegenüber gewünschter OpenCode-/Pocock-Zielkonfiguration.
+6. Konfigurationsmigration: bestehende direkte Claude-Aufrufe auf das durchgängige OpenCode-Harness umstellen; Starter-Kit und Pocock unabhängig davon auswählbar halten.
 7. Release-Artefakt, Zielrechner-Voraussetzungen, Deployment und Rollback.
 
 ## 7. Abnahmeziele
 
 - Bestehende Regressionstests laufen erfolgreich; neue Tests decken die tatsächlich geänderten Abläufe ab.
 - Beide Workflows sind global auswählbar; OpenCode bearbeitet den vollständigen Pocock-Ablauf bis zur unabhängigen Abnahme und zum menschlichen Review.
-- Claude bleibt auswählbar, ohne dass seine Zugangsdaten für OpenCode erforderlich sind.
+- Provider und Modell sind ohne Wechsel des Harness auswählbar. Claude bleibt eine mögliche Provideroption; seine Zugangsdaten sind ausschließlich bei seiner Auswahl erforderlich.
+- Ein nicht ausgewählter Provider und insbesondere OpenCode Models dürfen weder Schlüssel noch Abonnement voraussetzen.
 - Fehler, Zeitlimits, Rückfragen, Wiederaufnahme und wiederholte Abnahme erzeugen keine falschen Erfolgsmeldungen oder doppelten Hauptaufträge/Tickets.
 - Pflichtprüfungen gelten für den finalen gepushten Commit. Kein automatischer Merge in den Standardbranch.
 - Kosten aller relevanten Teilschritte sind nachvollziehbar; das vereinbarte Budgetverhalten ist getestet.

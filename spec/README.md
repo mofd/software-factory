@@ -1,6 +1,6 @@
 # Übergabe an OpenCode
 
-Stand: 30. November 2026. Diese Dokumentation hält den bisherigen Gesprächs- und Analysestand fest. Sie unterscheidet bestätigte Entscheidungen, geprüfte Repository-Fakten und noch offene Arbeiten.
+Stand: 1. Dezember 2026. Diese Dokumentation hält den bisherigen Gesprächs- und Analysestand fest. Sie unterscheidet bestätigte Entscheidungen, geprüfte Repository-Fakten und noch offene Arbeiten.
 
 ## Zuerst lesen
 
@@ -30,10 +30,13 @@ Konkretisiere danach die noch offenen Integrationsentscheidungen für OpenCode
 und Matt Pococks Workflow auf Grundlage des tatsächlichen Codes und der
 offiziellen Dokumentation. Übernimm den vorhandenen Patch nicht ungeprüft.
 
-Bestätigte Vorgaben: OpenCode zuerst, Claude Code als auswählbare Alternative,
-Matt Pocock als global aktiver Ziel-Workflow, Starter-Kit weiterhin auswählbar,
-lokale Vorbereitung ausschließlich mit OpenCode, direkte Anbieter-APIs,
-anfängliches monatliches API-Budget 20 EUR.
+Bestätigte Vorgaben: OpenCode ist immer das Agent-Harness. Provider und Modell
+sind davon unabhängig über OpenCode auswählbar. Claude ist eine Provideroption,
+keine alternative Factory-Runtime; seine Anmeldung wird nur benötigt, wenn ein
+Claude-Zugangsweg ausgewählt ist. Ein OPENCODE_API_KEY ist keine allgemeine
+Voraussetzung. Matt Pocock ist der global aktive Ziel-Workflow, Starter-Kit
+bleibt auswählbar, lokale Vorbereitung erfolgt ausschließlich mit OpenCode,
+das anfängliche monatliche API-Budget beträgt 20 EUR.
 
 Arbeite nach KISS, YAGNI, SOLID und DRY und halte den Fork möglichst
 upstream-kompatibel. Erhalte lokale Änderungen. Halte diese Spezifikation und

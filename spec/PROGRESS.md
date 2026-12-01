@@ -1,6 +1,6 @@
 # Fortschritt und Arbeitsreihenfolge
 
-Stand: 30. November 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeutet offen. Statische Analyse, ausgeführte Tests und lediglich aus dem früheren Chat übernommene Angaben werden getrennt geführt.
+Stand: 1. Dezember 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeutet offen. Statische Analyse, ausgeführte Tests und lediglich aus dem früheren Chat übernommene Angaben werden getrennt geführt.
 
 ## Bereits durchgeführt
 
@@ -34,7 +34,9 @@ Stand: 30. November 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeu
 
 ### Zielrichtung und Pocock
 
-- [x] OpenCode als erste Runtime und Claude Code als auswählbare Alternative festgelegt.
+- [x] Architektur klargestellt: OpenCode ist immer das Harness; Provider und Modell sind unabhängig über OpenCode auswählbar.
+- [x] Claude als Provideroption statt als alternative Factory-Runtime eingeordnet. Claude-Zugänge und OpenCode-Console-Zugänge dürfen nicht gleichgesetzt werden.
+- [x] Festgelegt, dass kein universeller `OPENCODE_API_KEY` vorausgesetzt wird und nur der jeweils ausgewählte Provider seine Authentifizierung verlangen darf.
 - [x] Matt Pocock als globalen Ziel-Standardworkflow festgelegt; Starter-Kit bleibt auswählbar.
 - [x] Ausschließlich OpenCode für die lokale Vorbereitung festgelegt.
 - [x] Direkte Anbieter-APIs als erste Anbindung festgelegt; noch kein Anbieter/Modell ausgewählt.
@@ -61,15 +63,15 @@ Der frühere Plan bezeichnete Ubuntu-Einrichtung, SSH-Absicherung, Headless-Betr
 
 ### 2. Zielarchitektur und Schnittstellen konkretisieren
 
-- [ ] OpenCode-Version, Aufruf, Skill-Bereitstellung, Authentifizierung und Ergebnisformat konkret verifizieren.
-- [ ] Kleine austauschbare Agentenanbindung einschließlich Verbesserungs-Lauf definieren.
+- [ ] OpenCode-Version, einheitlichen Aufruf, Skill-Bereitstellung, providerspezifische Authentifizierung und providerunabhängiges Ergebnisformat konkret verifizieren.
+- [ ] Kleine durchgängige OpenCode-Harness-Anbindung einschließlich Verbesserungs-Lauf definieren; keinen zweiten Claude-Harness einführen.
 - [ ] Globale Workflow-Umschaltung und Umgang mit bestehenden Konfigurationen festlegen.
 - [ ] Projekt-/Runtime-Erweiterungen und nicht webbasierte Abnahme berücksichtigen.
 - [ ] Entscheidungen in `spec/` festhalten; nur wesentliche Nutzerpräferenzen erneut klären, bereits getroffene Entscheidungen erhalten.
 
 ### 3. Modell-, Kosten- und Ressourcenstrategie
 
-- [ ] Direkte Anbieter und konkrete Modelle anhand aktueller Primärquellen und benötigter Fähigkeiten vergleichen.
+- [ ] Über OpenCode nutzbare Provider, Zugangswege und konkrete Modelle anhand aktueller Primärquellen und benötigter Fähigkeiten vergleichen.
 - [ ] Modellwahl je Aufgabe/Phase und gegebenenfalls Eskalation festlegen.
 - [ ] Durchsetzung des 20-EUR-Monatsbudgets einschließlich laufender Jobs, Wiederholungen, Unteragenten, unbekannter Kosten und Währungsumrechnung spezifizieren.
 - [ ] Containerparallelität und Unteragentenparallelität getrennt begrenzen; Zielhardware vor endgültiger Dimensionierung verifizieren.
@@ -84,9 +86,9 @@ Der frühere Plan bezeichnete Ubuntu-Einrichtung, SSH-Absicherung, Headless-Betr
 
 ### 5. Lokal implementieren und testen
 
-- [ ] Agentenanbindung, Konfiguration und Ergebnis-/Kostenaufbereitung implementieren.
+- [ ] Einheitliche OpenCode-Anbindung, unabhängige Provider-/Modellkonfiguration und Ergebnis-/Kostenaufbereitung implementieren.
 - [ ] Pocock-Workflow und lokale OpenCode-Skills integrieren.
-- [ ] Relevante Regressionstests ergänzen: beide Runtimes/Workflows, Fehler, Wiederaufnahme, Budget, Ticket-Duplikate und Unteraufgabenfilter.
+- [ ] Relevante Regressionstests ergänzen: Providerwechsel bei unverändertem OpenCode-Harness, beide Workflows, Fehler, Wiederaufnahme, Budget, Ticket-Duplikate und Unteraufgabenfilter.
 - [ ] Images reproduzierbar bauen; benötigte Tool-Versionen festlegen.
 - [ ] Kontrollierten Integrationstest in einem Testrepository durchführen; produktive Projekte nicht als unbeabsichtigte Testumgebung verwenden.
 - [ ] Änderungen prüfen und für ein getestetes Release vorbereiten; Git-Commits/Pushes nachvollziehbar dokumentieren.
