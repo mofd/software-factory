@@ -94,6 +94,16 @@ Ein `OPENCODE_API_KEY` ist daher **keine allgemeine Voraussetzung für OpenCode*
 - Den festen Upstream-Skill-Stand samt Lizenz nachvollziehbar beziehen. Anpassungen für OpenCode und unbeaufsichtigten Factory-Betrieb dokumentieren.
 - Globale Umschaltung zwischen `pocock` und `starter-kit`; Zielkonfiguration verwendet Pocock. Umgang mit bestehenden Konfigurationen vor Umsetzung festlegen, damit ein Update keinen laufenden Auftrag überraschend umstellt.
 
+### Zentrales Konfigurationsrepository
+
+- Das GitHub-Konfigurationsrepository heißt `softwarefactory-config`. Seine Adresse wird einmalig hinterlegt; auf der Factory wird anschließend der gewünschte Branch ausgewählt.
+- Die Konfiguration enthält Modellzuordnungen für `default`, `check`, `build`, `accept` und `improve`. Diese können unterschiedliche Provider verwenden. Weitere Zuordnungen für Unteragenten sind bei Bedarf ausdrücklich festzulegen.
+- Vor jedem neuen Phasenlauf (`check`, `build`, `accept`, `improve`) holt der Runner den aktuellen Stand des ausgewählten Branches und validiert die Konfiguration. Ein Runner-Neustart ist dafür nicht erforderlich.
+- Jeder Lauf verwendet einen unveränderlichen Konfigurationsstand; der zugehörige Commit und die verwendeten Modellzuordnungen werden protokolliert. Laufende Container werden durch spätere Änderungen nicht beeinflusst.
+- Ist das Repository nicht erreichbar oder die Konfiguration ungültig, startet kein neuer Phasenlauf. Der Fehler wird gemeldet; es gibt keinen stillen Rückfall auf eine veraltete Konfiguration.
+- Provider-Zugangsdaten bleiben separat in der Factory-Laufzeitumgebung und gehören nicht in das Konfigurationsrepository.
+- Dateiformat, Validierung und Übergabe an Container und OpenCode-Unteragenten sind vor Implementierung zu konkretisieren.
+
 ### Modelle, Budget und Ressourcen
 
 - Günstige Modelle anhand der tatsächlich benötigten Fähigkeiten und gemessener Qualität auswählen, nicht allein anhand des Tokenpreises.
