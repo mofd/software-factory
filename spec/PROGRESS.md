@@ -4,17 +4,27 @@ Stand: 1. Dezember 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeut
 
 ## Bereits durchgeführt
 
-### Neuester Beschluss: Original plus Modellwahl
+### Neuester Beschluss: Original plus Modellwahl und Pocock-Workflow
 
 - [x] Umfang reduziert: originale Claude-Code-Factory mit vorhandener Abo-Token-Anmeldung.
 - [x] Optionale Modellzuordnung für `check`, `build`, `accept`, `improve` ergänzt; `model` bleibt der kompatible Standard.
 - [x] Modell des gestarteten Jobs im Containerlabel gespeichert, damit spätere Konfigurationsänderungen dessen Metriken nicht verfälschen.
 - [x] 21/21 Regressionstests mit `node --test runner/main.test.ts` im vorhandenen lokalen Image `software-factory-job:opencode-test` bestanden. Dabei wurde nur Node als Testlaufzeit genutzt, kein Modellaufruf durchgeführt.
 - [x] Modellnamen in `model` und `models.*` werden beim Laden der Config formal geprüft (Kurznamen `sonnet`, `opus`, `haiku`, `opusplan`, `default` oder `claude-…`, optional `[1m]`). Ungültige Config verhindert neue Läufe statt im Container zu scheitern. 22/22 Regressionstests im selben Image bestanden; ob ein Modell für den Zugang verfügbar ist, wird nicht geprüft.
+- [x] Pocock-Patch aus `AlexPEClub/software-factory` geladen; identisch mit `docs/pocock/umbau.patch`. Vor dem Anwenden gelesen.
+- [x] Patch mit `git apply --3way` angewendet. Zwei Konflikte in `runner/main.ts` (Typen `Issue`/`Container`, `MODEL` beim Containerstart) zugunsten der Modellwahl je Phase gelöst; `parent` und `MODE` übernommen.
+- [x] `bash -n image/entrypoint.sh` bestanden; 22/22 Regressionstests im Image `software-factory-job:opencode-test` bestanden.
+- [x] `factory.config.example.json` unverändert (`starter-kit` bleibt Standard). README um Hinweis auf `docs/pocock-workflow.md` ergänzt.
+- [x] Commit `e67ffe1` „Workflow pocock: Matt Pococks Skills in der Factory“ nach `origin/opencode` gepusht (zusammen mit `71c676e`). Nicht in `main` gemergt.
 - [ ] Echter Durchlauf mit unterschiedlichen Modellen je Phase in einem Testrepository (Label `sf.model`, Container-Log, `metrics.jsonl` prüfen).
+- [ ] Job-Image mit Matts Skills lokal bauen (`image/Dockerfile`) und prüfen, dass die Skills unter `/home/pwuser/.claude/skills` liegen.
+- [ ] Pocock-Durchlauf in einem Testrepository: Prüfung, `/to-tickets` (Sub-Issues ohne Label), `/implement-spec`, Abschluss, Abnahme; zusätzlich Wiederaufnahme mit `/implement` und eine Gesamtzeile für Kosten in `claude.jsonl`.
+- [ ] Prüfen, ob die GitHub CLI im Runner das Feld `parent` kennt (ab 2.94), sonst werden Sub-Issues nicht herausgefiltert.
+- [ ] Entscheiden, wie die Änderungen auf den Factory-Rechner kommen: `opencode` nach `main` mergen oder Server-Klon auf `opencode` umstellen. Erst nach bestandenem lokalem Test.
 
-Die folgende OpenCode-/Pocock-/Konfigurationsrepo-Roadmap ist vorläufig
-zurückgestellt und beschreibt nicht den aktuellen Implementierungsumfang.
+Die folgende OpenCode-/Konfigurationsrepo-Roadmap ist vorläufig zurückgestellt
+und beschreibt nicht den aktuellen Implementierungsumfang. Pocock-Punkte darin
+sind durch den Abschnitt oben teilweise überholt.
 
 ### Kontext und Repository
 
@@ -39,9 +49,9 @@ zurückgestellt und beschreibt nicht den aktuellen Implementierungsumfang.
 ### Durchgeführte Prüfungen und Einschränkungen
 
 - [x] Shell-Syntaxprüfung mit `bash -n` für `setup.sh`, `scripts/*.sh`, `image/*.sh` und `image/bin/*`: bestanden.
-- [x] 19 vorhandene Regressionstests in `runner/main.test.ts` gelesen. Sie behandeln u. a. Dateizugriffe, vertrauenswürdige Kommentare, Prüfergebnisse, Commit-Zuordnung, Fehler und Zeitüberschreitungen.
-- [ ] Diese Regressionstests ausführen: `node` und `bun` waren in der verwendeten Shell nicht verfügbar; an zusätzlich untersuchten üblichen Installationspfaden wurde keine Runtime gefunden. Keine vollständige Suche über den Rechner erfolgt.
-- [ ] Docker-Image bauen und Containerverhalten prüfen. Bisher nicht durchgeführt; lediglich die Docker-CLI wurde gefunden, kein funktionsfähiger Docker-Daemon nachgewiesen.
+- [x] 19 ursprünglich vorhandene Regressionstests in `runner/main.test.ts` gelesen. Sie behandeln u. a. Dateizugriffe, vertrauenswürdige Kommentare, Prüfergebnisse, Commit-Zuordnung, Fehler und Zeitüberschreitungen. Mit der Modellwahl sind es inzwischen 22.
+- [x] Regressionstests ausgeführt: Auf dem Mac gibt es weiterhin kein lokales `node`/`bun`, die Tests laufen aber mit Node im lokalen Image `software-factory-job:opencode-test` (aktuell 22/22 bestanden).
+- [ ] Containerverhalten prüfen. Docker-Daemon läuft und lokale Job-Images existieren; ein Image mit dem aktuellen Stand (Pocock-Skills) ist noch nicht gebaut, Containerverhalten nicht geprüft.
 - [ ] Vollständigen GitHub-/Factory-Durchlauf prüfen. Bisher nicht durchgeführt.
 
 ### Zielrichtung und Pocock
@@ -54,7 +64,7 @@ zurückgestellt und beschreibt nicht den aktuellen Implementierungsumfang.
 - [x] Direkte Anbieter-APIs als erste Anbindung festgelegt; noch kein Anbieter/Modell ausgewählt.
 - [x] Anfangsbudget von 20 EUR/Monat festgehalten.
 - [x] Pocock-Anleitung und mitgelieferten Patch untersucht.
-- [x] `git apply --check docs/pocock/umbau.patch`: bestanden. Patch nicht angewendet.
+- [x] `git apply --check docs/pocock/umbau.patch`: bestanden (damals noch nicht angewendet; inzwischen angewendet, siehe oben).
 - [x] Offizielle OpenCode-Dokumentation und die Original-Skills `implement-spec`/`to-tickets` am im Patch festgelegten Commit gelesen.
 - [x] Notwendigkeit von Skill-Kompatibilitätsprüfung, wiederaufnehmbarer Ticketverarbeitung und Begrenzung der Unteragenten festgestellt.
 - [x] Betriebsmodell ausdrücklich klargestellt: Factory-Rechner als Laufzeitumgebung; Mac zunächst nur Vorbereitung und Entwicklung.
@@ -73,9 +83,9 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 
 ### 1. Lokale Prüfgrundlage vervollständigen
 
-- [ ] Aktuellen Git-Zustand und verfügbare Werkzeuge erneut prüfen; fremde Änderungen erhalten.
-- [ ] Geeignete lokale Node-/Bun-Runtime verfügbar machen bzw. vorhandene Installation verwenden.
-- [ ] `node --test runner/main.test.ts` ausführen und Ergebnis dokumentieren; etwaige Fehler vor dem Umbau einordnen.
+- [x] Aktuellen Git-Zustand und verfügbare Werkzeuge erneut prüfen; fremde Änderungen erhalten.
+- [x] Geeignete Node-Runtime verwenden: Node im lokalen Job-Image (kein lokales `node`/`bun` auf dem Mac).
+- [x] `node --test runner/main.test.ts` ausführen und Ergebnis dokumentieren: 22/22 bestanden.
 - [ ] Lokale Testmöglichkeiten für Docker und Linux/CPU-Architektur klären. Keine produktive Factory auf dem Mac einrichten.
 
 ### 2. Zielarchitektur und Schnittstellen konkretisieren
@@ -97,10 +107,11 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 ### 4. Pocock-Integration konkret planen
 
 - [ ] Benötigte lokale und serverseitige Skills sowie deren Abhängigkeiten vollständig erfassen.
-- [ ] Feste Skill-Version und Lizenzübernahme vorsehen; OpenCode-Kompatibilität praktisch nachweisen.
+- [x] Feste Skill-Version und Lizenzübernahme vorsehen (im Patch: Commit `d6539114…`, Lizenzdatei wird mitkopiert).
+- [ ] OpenCode-Kompatibilität praktisch nachweisen (zurückgestellt, Pocock läuft derzeit mit Claude Code).
 - [ ] Mehrstufigen Ablauf, Unteraufgaben, Integrationbranch, Worktrees und Wiederaufnahme konkretisieren.
-- [ ] Vorhandenen Patch gezielt übernehmen/anpassen; nicht ungeprüft anwenden.
-- [ ] Starter-Kit als alternative globale Auswahl und menschlichen Merge erhalten.
+- [x] Vorhandenen Patch gelesen und angewendet (Commit `e67ffe1`); Konflikte zugunsten der Modellwahl gelöst. Funktion noch nicht praktisch getestet.
+- [x] Starter-Kit als alternative globale Auswahl und menschlichen Merge erhalten (statisch geprüft, `starter-kit` bleibt Standard).
 
 ### 5. Lokal implementieren und testen
 
@@ -141,4 +152,4 @@ Nach jedem abgeschlossenen Arbeitsschritt:
 3. Dem Nutzer unter dem Ergebnis die noch offenen Schritte auflisten.
 4. Planung, Implementierung, lokale Tests und Deployment weiterhin klar unterscheiden.
 
-Zum Zeitpunkt dieser Übergabe wurden außer `spec/` keine Implementierungsdateien geändert, der Pocock-Patch wurde nicht angewendet und kein Deployment durchgeführt. Diese Dokumentation wurde nicht automatisch committet oder gepusht.
+Stand 1. Dezember 2026: Implementiert sind Modellwahl je Phase (`7fe25b4`), Prüfung der Modellnamen (`71c676e`) und der Pocock-Workflow (`e67ffe1`), alle auf `origin/opencode`. Kein Deployment auf den Factory-Rechner durchgeführt, kein echter Factory-Durchlauf getestet.

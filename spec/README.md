@@ -15,10 +15,13 @@ Auf dem Mac werden der Fork bearbeitet, die Integration vorbereitet und geeignet
 
 ## Einstiegsprompt für OpenCode
 
-**Aktueller Beschluss hat Vorrang:** Vorerst originale Claude-Code-Factory nutzen,
-nur Modellwahl je Phase ergänzen. OpenCode-Harness, Pocock und das
-GitHub-Konfigurationsrepo sind zurückgestellt. Der folgende frühere
-Einstiegsprompt gilt erst wieder nach einer ausdrücklichen Entscheidung zum Ausbau.
+**Aktueller Beschluss hat Vorrang:** Die Factory läuft weiter mit Claude Code als
+Harness. Umgesetzt sind die Modellwahl je Phase (mit Prüfung der Modellnamen) und
+Matt Pococks Workflow als global wählbarer Workflow `pocock` (Patch
+`docs/pocock/umbau.patch`, Commit `e67ffe1`). `starter-kit` bleibt Standard in
+`factory.config.example.json`. OpenCode-Harness und das GitHub-Konfigurationsrepo
+sind weiterhin zurückgestellt. Der folgende frühere Einstiegsprompt gilt erst
+wieder nach einer ausdrücklichen Entscheidung zum Ausbau.
 
 ```text
 Lies spec/README.md, spec/SPECIFICATION.md und spec/PROGRESS.md sowie alle
@@ -54,10 +57,10 @@ abgeschlossenen Arbeitsschritts die noch offenen Schritte für den Nutzer auf.
 
 - Lokaler Klon: `/Users/mofd/Documents/dev/poc/software-factory`
 - Projekt-/Chat-Ordner: `/Users/mofd/Documents/ChatGPT/SoftwareFactory` (nicht der untersuchte Git-Klon)
-- Branch bei Übergabe: `opencode`
+- Branch: `opencode` (Tracking von `origin/opencode`)
 - Origin: `git@github.com:mofd/software-factory.git`
-- Analysierter Commit: `65d11b6` – `Anleitung: optionaler Umbau auf Matt Pococks Workflow`
-- Vor Erstellung dieser Dokumentation: sauberer Arbeitsstand, Tracking von `origin/opencode`, keine Unterschiede zu lokalem `main`.
+- Ursprünglich analysierter Commit: `65d11b6` – `Anleitung: optionaler Umbau auf Matt Pococks Workflow`
+- Seitdem auf `opencode`: Modellwahl je Phase (`7fe25b4`), Prüfung der Modellnamen (`71c676e`), Pocock-Workflow (`e67ffe1`). Alle drei sind nach `origin/opencode` gepusht, aber nicht in `main` gemergt.
 - Kein `upstream`-Remote eingerichtet. Das im README genannte Original ist `AlexPEClub/software-factory`.
 
 Git-Zustand und Werkzeuge können sich seit der Analyse geändert haben; vor der Weiterarbeit erneut prüfen. Diese Übergabe ist kein Nachweis eines laufenden Factory-Systems und kein vollständiges Transkript des früheren Chats.

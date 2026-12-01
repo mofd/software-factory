@@ -4,19 +4,33 @@ Stand: 1. Dezember 2026
 
 ## Aktueller Umfang – ersetzt vorläufig die nachfolgende Ausbauplanung
 
-Neueste Nutzerentscheidung: Zunächst die originale SoftwareFactory mit direkter
-Claude-Code-CLI und vorhandener Claude-Abo-Authentifizierung verwenden. Einziger
-aktueller Ausbau ist die konfigurierbare Modellwahl je Aufgabe/Phase.
+Neueste Nutzerentscheidung: Die SoftwareFactory läuft weiter mit direkter
+Claude-Code-CLI und vorhandener Claude-Abo-Authentifizierung. Aktuell umgesetzt
+sind die Modellwahl je Phase und Matt Pococks Workflow als wählbarer Workflow.
 
 - Harness bleibt vorerst Claude Code; Anmeldung wie im Original über
   `claude setup-token` und `CLAUDE_CODE_OAUTH_TOKEN`.
 - Optionales `models`-Objekt mit `check`, `build`, `accept` und `improve`;
   nicht konfigurierte Phasen verwenden das bestehende Feld `model`.
+- Modellnamen in `model` und `models.*` werden beim Laden der Config formal
+  geprüft (`sonnet`, `opus`, `haiku`, `opusplan`, `default` oder `claude-…`,
+  optional `[1m]`). Ungültige Config startet keinen neuen Lauf. Ob ein Modell für
+  den Zugang verfügbar ist, wird nicht geprüft.
 - Keine automatische Eskalation. Konkrete Modellzuordnungen entscheidet der Nutzer.
-- Bestehender Starter-Kit-Ablauf bleibt Grundlage.
-- OpenCode-Umbau, Pocock-Integration, Providerwechsel und GitHub-Konfigurationsrepo
+- Workflow global wählbar über `workflow`: `starter-kit` (Standard in
+  `factory.config.example.json`) oder `pocock`. Die Umstellung auf dem Server
+  erfolgt nach `docs/pocock-workflow.md`, Abschnitt 3.
+- `pocock` läuft mit Claude Code, nicht mit OpenCode. Im Bau ruft der Container
+  nacheinander `/to-tickets` (nur ohne vorhandene Sub-Issues), `/implement-spec`
+  und einen Abschluss-Schritt auf, bei Rückgabe, Änderungswunsch oder Antwort
+  stattdessen `/implement`. Alle diese Schritte verwenden das Modell aus
+  `models.build`. Sub-Issues (Feld `parent`) sind keine eigenen Factory-Aufträge.
+- Lokale Vorbereitung im Pocock-Ablauf erfolgt derzeit mit Claude Code
+  (`/setup-matt-pocock-skills`, `/grill-with-docs`, `/to-spec`), nicht mit OpenCode.
+- OpenCode-Umbau, Providerwechsel, Budgetdurchsetzung und GitHub-Konfigurationsrepo
   sind zurückgestellt. Die nachfolgenden Abschnitte dokumentieren die frühere
-  Ausbauplanung und sind kein Auftrag für die aktuelle Implementierung.
+  Ausbauplanung und sind kein Auftrag für die aktuelle Implementierung. Wo sie
+  OpenCode für Pocock voraussetzen, gilt der aktuelle Umfang oben.
 - Entwicklung und Tests erfolgen lokal in Containern; kein Deployment auf den
   Factory-Rechner vor einem getesteten Release.
 
@@ -140,7 +154,7 @@ Ein `OPENCODE_API_KEY` ist daher **keine allgemeine Voraussetzung für OpenCode*
 
 ## 5. Pocock-Patch und Quellen
 
-Der vorhandene Patch `docs/pocock/umbau.patch` ist **noch nicht angewendet**. `git apply --check` war auf dem untersuchten Stand erfolgreich. Das belegt nur die Anwendbarkeit des Patches, nicht seine Funktionsfähigkeit.
+Der Patch `docs/pocock/umbau.patch` ist **angewendet** (Commit `e67ffe1`). Er ist identisch mit `docs/pocock/umbau.patch` im Original `AlexPEClub/software-factory` (`main`, Abruf am 1. Dezember 2026). Die beiden Konflikte in `runner/main.ts` sind so gelöst, dass die Modellwahl je Phase erhalten bleibt: Der Container erhält `MODEL=modelFor(cfg, phase)` und zusätzlich `MODE`. Geprüft sind nur `bash -n` und die Regressionstests. Das Image mit Matts Skills ist nicht gebaut, und ein Pocock-Durchlauf ist nicht getestet.
 
 Der Patch installiert Skills aus `mattpocock/skills` am Commit `d65391149dbb5fe76478e76fa8d5122b2aa5a70e`, ergänzt einen eigenen Workflow und mehrere Claude-Aufrufe pro Auftrag, übergibt den Laufmodus an den Container, filtert Unteraufgaben und aggregiert Claude-Ergebnisse. Er ist Grundlage für die Integration, keine bereits fertige OpenCode-Lösung.
 
