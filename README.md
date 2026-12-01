@@ -19,6 +19,11 @@ Die originale Claude-Code-Anbindung unterstützt optional Modellzuordnungen in
 
 Diese Auswahl ist ein Beispiel, keine Qualitätsgarantie. Ohne Zuordnung für eine
 Phase gilt weiterhin `model`; bestehende Konfigurationen bleiben kompatibel.
+Erlaubt sind die Kurznamen `sonnet`, `opus`, `haiku`, `opusplan`, `default`
+oder volle Modell-IDs (`claude-…`), jeweils optional mit `[1m]`. Ein anderer Name
+(z. B. ein Tippfehler) wird beim Laden abgewiesen: Es startet dann kein neuer Lauf,
+und der Fehler steht im Log. Ob ein formal gültiger Name auch für deinen Zugang
+verfügbar ist, zeigt sich erst beim Lauf.
 Der Runner lädt die lokale Konfiguration in jeder Abfragerunde neu. Bereits
 laufende Container behalten ihr Modell. Architektur, Umsetzung und Tests innerhalb
 einer Build-Phase verwenden deren Modell; es gibt keine automatische Eskalation.

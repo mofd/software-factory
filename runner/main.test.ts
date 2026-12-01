@@ -37,6 +37,18 @@ test("Ungültige Modellzuordnungen werden beim Laden abgewiesen", () => {
   }
 });
 
+test("Modellnamen werden beim Laden geprüft", () => {
+  const path = join(tmp(), "config.json");
+  for (const bad of [{ model: "sonet" }, { model: "" }, { models: { build: "Opus" } }, { models: { check: "gpt-4o" } }, { models: { accept: "claude opus" } }]) {
+    writeFileSync(path, JSON.stringify(bad));
+    assert.throws(() => loadConfig(path), /Modellname/);
+  }
+  for (const ok of ["sonnet", "opus", "haiku", "opusplan", "default", "sonnet[1m]", "claude-opus-5-5", "claude-sonnet-4-5-20250929"]) {
+    writeFileSync(path, JSON.stringify({ model: ok, models: { build: ok } }));
+    assert.equal(modelFor(loadConfig(path), "build"), ok);
+  }
+});
+
 // ---------- Dateien aus dem Job-Ordner ----------
 
 test("readJobFile liest normale Dateien", () => {

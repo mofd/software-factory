@@ -71,15 +71,26 @@ function log(event: string, data: Record<string, unknown> = {}) {
   console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
 }
 
+/** Kurznamen von Claude Code oder volle Modell-IDs (claude-…), optional mit [1m] für das große Kontextfenster */
+const MODEL_NAME = /^(?:(?:default|sonnet|opus|haiku|opusplan)|claude-[a-z0-9][a-z0-9.-]*)(?:\[1m\])?$/;
+
+function checkModel(model: unknown, where: string) {
+  if (typeof model !== "string" || !MODEL_NAME.test(model)) {
+    throw new Error(`Unbekannter Modellname für ${where}: ${JSON.stringify(model)} (erlaubt: sonnet, opus, haiku, opusplan, default oder eine volle ID wie claude-…)`);
+  }
+}
+
 export function loadConfig(path = CONFIG_PATH): Config {
   const c = JSON.parse(readFileSync(path, "utf8"));
+  if (c.model !== undefined) checkModel(c.model, "model");
   if (c.models !== undefined && (!c.models || typeof c.models !== "object" || Array.isArray(c.models))) {
     throw new Error("models muss ein Objekt mit Modellzuordnungen sein");
   }
   for (const [phase, model] of Object.entries(c.models ?? {})) {
-    if (!["check", "build", "accept", "improve"].includes(phase) || typeof model !== "string" || !model.trim()) {
+    if (!["check", "build", "accept", "improve"].includes(phase)) {
       throw new Error(`Ungültige Modellzuordnung: ${phase}`);
     }
+    checkModel(model, `models.${phase}`);
   }
   return {
     label: "factory", maxParallel: 2, model: "opus", workflow: "starter-kit", pollSeconds: 60,

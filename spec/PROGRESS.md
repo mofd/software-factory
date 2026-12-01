@@ -10,6 +10,8 @@ Stand: 1. Dezember 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeut
 - [x] Optionale Modellzuordnung für `check`, `build`, `accept`, `improve` ergänzt; `model` bleibt der kompatible Standard.
 - [x] Modell des gestarteten Jobs im Containerlabel gespeichert, damit spätere Konfigurationsänderungen dessen Metriken nicht verfälschen.
 - [x] 21/21 Regressionstests mit `node --test runner/main.test.ts` im vorhandenen lokalen Image `software-factory-job:opencode-test` bestanden. Dabei wurde nur Node als Testlaufzeit genutzt, kein Modellaufruf durchgeführt.
+- [x] Modellnamen in `model` und `models.*` werden beim Laden der Config formal geprüft (Kurznamen `sonnet`, `opus`, `haiku`, `opusplan`, `default` oder `claude-…`, optional `[1m]`). Ungültige Config verhindert neue Läufe statt im Container zu scheitern. 22/22 Regressionstests im selben Image bestanden; ob ein Modell für den Zugang verfügbar ist, wird nicht geprüft.
+- [ ] Echter Durchlauf mit unterschiedlichen Modellen je Phase in einem Testrepository (Label `sf.model`, Container-Log, `metrics.jsonl` prüfen).
 
 Die folgende OpenCode-/Pocock-/Konfigurationsrepo-Roadmap ist vorläufig
 zurückgestellt und beschreibt nicht den aktuellen Implementierungsumfang.
