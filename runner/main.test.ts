@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   buildPrompt, caddyConfig, humanCommentsSinceFactory, lastFactoryMarker, readJobFile, redact,
-  reworksSinceApproval, setFactoryLogin, writeJobFile, type Config,
+  reworksSinceApproval, setFactoryLogin, writeJobFile, modelFor, loadConfig, type Config,
 } from "./main.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "sf-test-"));
@@ -19,6 +19,23 @@ const cfg = (extra: Partial<Config> = {}): Config => ({
 });
 const c = (login: string, body: string) => ({ author: { login }, body, createdAt: "2026-11-11T10:00:00Z" });
 const issue = (comments: any[]) => ({ number: 7, title: "T", body: "B", url: "u", labels: [], comments });
+
+test("Modellwahl unterstützt Phasen und bestehende Konfigurationen", () => {
+  const config = cfg({ models: { check: "haiku", build: "sonnet", improve: "sonnet" } });
+  assert.equal(modelFor(config, "check"), "haiku");
+  assert.equal(modelFor(config, "build"), "sonnet");
+  assert.equal(modelFor(config, "accept"), "opus");
+  assert.equal(modelFor(config, "improve"), "sonnet");
+  assert.equal(modelFor(cfg(), "build"), "opus");
+});
+
+test("Ungültige Modellzuordnungen werden beim Laden abgewiesen", () => {
+  const path = join(tmp(), "config.json");
+  for (const models of [null, [], "sonnet", { buidl: "opus" }, { check: "" }, { build: 42 }]) {
+    writeFileSync(path, JSON.stringify({ models }));
+    assert.throws(() => loadConfig(path), /Modell|models/);
+  }
+});
 
 // ---------- Dateien aus dem Job-Ordner ----------
 

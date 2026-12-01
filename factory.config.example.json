@@ -4,7 +4,13 @@
   ],
   "label": "factory",
   "maxParallel": 2,
-  "model": "opus",
+  "model": "sonnet",
+  "models": {
+    "check": "haiku",
+    "build": "sonnet",
+    "accept": "opus",
+    "improve": "sonnet"
+  },
   "workflow": "starter-kit",
   "pollSeconds": 60,
   "jobTimeoutMinutes": 90,

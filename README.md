@@ -1,5 +1,28 @@
 # Software Factory
 
+### Modelle je Aufgabe
+
+Die originale Claude-Code-Anbindung unterstützt optional Modellzuordnungen in
+`/etc/software-factory/config.json`:
+
+```json
+{
+  "model": "sonnet",
+  "models": {
+    "check": "haiku",
+    "build": "sonnet",
+    "accept": "opus",
+    "improve": "sonnet"
+  }
+}
+```
+
+Diese Auswahl ist ein Beispiel, keine Qualitätsgarantie. Ohne Zuordnung für eine
+Phase gilt weiterhin `model`; bestehende Konfigurationen bleiben kompatibel.
+Der Runner lädt die lokale Konfiguration in jeder Abfragerunde neu. Bereits
+laufende Container behalten ihr Modell. Architektur, Umsetzung und Tests innerhalb
+einer Build-Phase verwenden deren Modell; es gibt keine automatische Eskalation.
+
 Eine Software Factory mit Claude Code, die rund um die Uhr auf deinem eigenen Server läuft.
 
 > 🖥️ **Server:** Die Factory läuft auf einem Linux-VPS. Getestet ist sie auf dem **Hostinger KVM 2** (2 CPU-Kerne, 8 GB RAM) mit der Vorlage „Ubuntu 24.04 mit Claude Code“.
