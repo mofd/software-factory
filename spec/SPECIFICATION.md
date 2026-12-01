@@ -20,7 +20,7 @@ Der Factory-Rechner bleibt bis zum ersten getesteten Release unverändert. Die s
 | Weiterer Workflow | Starter-Kit bleibt auswählbar |
 | Auswahl des Workflows | Global für die gesamte Factory, nicht pro Projekt |
 | Lokale interaktive Vorbereitung | Nur OpenCode |
-| Modellzugang | Zunächst direkte Anbieter-APIs |
+| Modellzugang | Die in OpenCode eingerichteten Anbieter und Modellzugänge nutzen |
 | Vercel AI Gateway | Keine Voraussetzung der ersten Version; gegebenenfalls später evaluieren |
 | Anfängliches Monatsbudget | 20 EUR für API-Nutzung; die Eingabe „20“ wurde im Gespräch als Euro festgehalten |
 | Erstes Referenzprojekt | Angular-PWA mit Kotlin und Spring Boot |
@@ -80,7 +80,7 @@ Noch nicht beschlossen sind konkrete Anbieter und Modelle, Modell-Routing, Budge
 ### Modelle, Budget und Ressourcen
 
 - Günstige Modelle anhand der tatsächlich benötigten Fähigkeiten und gemessener Qualität auswählen, nicht allein anhand des Tokenpreises.
-- Direkte Anbieter-APIs zuerst; noch kein Anbieter festgelegt.
+- Die Factory nutzt die in OpenCode eingerichteten Anbieter und Modellzugänge. Die Anbieteranbindung und Authentifizierung übernimmt OpenCode; die Factory benötigt dafür keine eigene anbieterspezifische Anbindungslogik. Noch kein Anbieter festgelegt.
 - 20 EUR Monatsbudget bei Planung und Betrieb berücksichtigen. Vor Implementierung definieren: Abrechnungszeitraum, Währungsumrechnung, Sicherheitsreserve, Verhalten laufender Jobs am Limit und Kosten von Unteragenten/Wiederholungen.
 - Budgetkontrolle muss verhindern, dass die Factory unbegrenzt weitere kostenpflichtige Aufträge startet. Ein garantiertes externes Rechnungslimit darf nur behauptet werden, wenn auch die Anbietermechanismen dies sicherstellen.
 - Parallelität innerhalb eines Pocock-Auftrags getrennt von gleichzeitig laufenden Factory-Containern begrenzen; das bestehende `maxParallel` deckt nicht automatisch Unteragenten ab.
