@@ -1,0 +1,55 @@
+# Übergabe an OpenCode
+
+Stand: 30. November 2026. Diese Dokumentation hält den bisherigen Gesprächs- und Analysestand fest. Sie unterscheidet bestätigte Entscheidungen, geprüfte Repository-Fakten und noch offene Arbeiten.
+
+## Zuerst lesen
+
+1. [Spezifikation](SPECIFICATION.md): Ziel, Anforderungen, Architekturgrundlage, Entscheidungen und offene Fragen.
+2. [Fortschritt und nächste Schritte](PROGRESS.md): bereits erledigte Prüfungen, Einschränkungen und verbleibende Arbeit.
+
+## Wichtig: Mac und Factory-Rechner
+
+**Die Factory wird auf dem dedizierten Factory-Rechner mit Ubuntu betrieben. Der Mac ist zunächst die Entwicklungs- und Vorbereitungsumgebung.**
+
+Auf dem Mac werden der Fork bearbeitet, die Integration vorbereitet und geeignete lokale Tests ausgeführt. Lokale Testcontainer sind kein produktiver Factory-Betrieb. Der Factory-Rechner bleibt bis zum ersten getesteten Release unverändert. Ein Deployment wurde in dieser Arbeit nicht durchgeführt. Serverzugang, tatsächlicher Installationsstand und Hardware sind vor dem späteren Deployment zu verifizieren.
+
+## Einstiegsprompt für OpenCode
+
+```text
+Lies spec/README.md, spec/SPECIFICATION.md und spec/PROGRESS.md sowie alle
+anwendbaren Repository-Anweisungen. Übernimm diesen Stand als Arbeitsgrundlage.
+
+Wir entwickeln den Fork mofd/software-factory auf dem Branch opencode.
+Die Factory soll auf dem dedizierten Ubuntu-Factory-Rechner laufen.
+Dieser Mac dient zunächst nur der Vorbereitung, Entwicklung und lokalen Prüfung.
+Verändere oder deploye den Factory-Rechner in dieser Vorbereitungsphase nicht.
+
+Beginne mit einer Prüfung des aktuellen Git- und Werkzeugstands. Hole die
+ausstehenden Regressionstests nach, sofern eine geeignete Runtime verfügbar ist.
+Konkretisiere danach die noch offenen Integrationsentscheidungen für OpenCode
+und Matt Pococks Workflow auf Grundlage des tatsächlichen Codes und der
+offiziellen Dokumentation. Übernimm den vorhandenen Patch nicht ungeprüft.
+
+Bestätigte Vorgaben: OpenCode zuerst, Claude Code als auswählbare Alternative,
+Matt Pocock als global aktiver Ziel-Workflow, Starter-Kit weiterhin auswählbar,
+lokale Vorbereitung ausschließlich mit OpenCode, direkte Anbieter-APIs,
+anfängliches monatliches API-Budget 20 EUR.
+
+Arbeite nach KISS, YAGNI, SOLID und DRY und halte den Fork möglichst
+upstream-kompatibel. Erhalte lokale Änderungen. Halte diese Spezifikation und
+den Fortschritt bei neuen Entscheidungen und abgeschlossenen Arbeiten aktuell.
+Melde nur tatsächlich geprüfte Ergebnisse als bestanden. Liste am Ende jedes
+abgeschlossenen Arbeitsschritts die noch offenen Schritte für den Nutzer auf.
+```
+
+## Bekannter Repository-Stand
+
+- Lokaler Klon: `/Users/mofd/Documents/dev/poc/software-factory`
+- Projekt-/Chat-Ordner: `/Users/mofd/Documents/ChatGPT/SoftwareFactory` (nicht der untersuchte Git-Klon)
+- Branch bei Übergabe: `opencode`
+- Origin: `git@github.com:mofd/software-factory.git`
+- Analysierter Commit: `65d11b6` – `Anleitung: optionaler Umbau auf Matt Pococks Workflow`
+- Vor Erstellung dieser Dokumentation: sauberer Arbeitsstand, Tracking von `origin/opencode`, keine Unterschiede zu lokalem `main`.
+- Kein `upstream`-Remote eingerichtet. Das im README genannte Original ist `AlexPEClub/software-factory`.
+
+Git-Zustand und Werkzeuge können sich seit der Analyse geändert haben; vor der Weiterarbeit erneut prüfen. Diese Übergabe ist kein Nachweis eines laufenden Factory-Systems und kein vollständiges Transkript des früheren Chats.
