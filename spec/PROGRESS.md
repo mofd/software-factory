@@ -55,7 +55,7 @@ Der frühere Plan bezeichnete Ubuntu-Einrichtung, SSH-Absicherung, Headless-Betr
 ## Noch zu erledigen – in Arbeitsreihenfolge
 
 Bestätigte Ergänzung: Das zentrale GitHub-Konfigurationsrepository heißt
-`softwarefactory-config`. Die Factory verwendet den ausgewählten Branch und
+`sofware-factory-config`. Die Factory verwendet den ausgewählten Branch und
 lädt dessen Konfiguration vor jedem Phasenlauf neu. Modelle sind je Phase
 zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implementiert.
 
@@ -71,7 +71,7 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 - [ ] OpenCode-Version, einheitlichen Aufruf, Skill-Bereitstellung, providerspezifische Authentifizierung und providerunabhängiges Ergebnisformat konkret verifizieren.
 - [ ] Kleine durchgängige OpenCode-Harness-Anbindung einschließlich Verbesserungs-Lauf definieren; keinen zweiten Claude-Harness einführen.
 - [ ] Globale Workflow-Umschaltung und Umgang mit bestehenden Konfigurationen festlegen.
-- [ ] Branchbasierte Konfigurationsübernahme aus `softwarefactory-config` implementieren: vor jedem Phasenlauf aktualisieren und validieren, Commit festhalten, bei Abruf-/Validierungsfehler keinen neuen Lauf starten.
+- [ ] Branchbasierte Konfigurationsübernahme aus `sofware-factory-config` implementieren: vor jedem Phasenlauf aktualisieren und validieren, Commit festhalten, bei Abruf-/Validierungsfehler keinen neuen Lauf starten.
 - [ ] Projekt-/Runtime-Erweiterungen und nicht webbasierte Abnahme berücksichtigen.
 - [ ] Entscheidungen in `spec/` festhalten; nur wesentliche Nutzerpräferenzen erneut klären, bereits getroffene Entscheidungen erhalten.
 
