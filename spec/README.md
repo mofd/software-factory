@@ -15,6 +15,11 @@ Auf dem Mac werden der Fork bearbeitet, die Integration vorbereitet und geeignet
 
 ## Einstiegsprompt für OpenCode
 
+**Aktueller Beschluss hat Vorrang:** Vorerst originale Claude-Code-Factory nutzen,
+nur Modellwahl je Phase ergänzen. OpenCode-Harness, Pocock und das
+GitHub-Konfigurationsrepo sind zurückgestellt. Der folgende frühere
+Einstiegsprompt gilt erst wieder nach einer ausdrücklichen Entscheidung zum Ausbau.
+
 ```text
 Lies spec/README.md, spec/SPECIFICATION.md und spec/PROGRESS.md sowie alle
 anwendbaren Repository-Anweisungen. Übernimm diesen Stand als Arbeitsgrundlage.

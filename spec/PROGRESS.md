@@ -4,6 +4,16 @@ Stand: 1. Dezember 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeut
 
 ## Bereits durchgeführt
 
+### Neuester Beschluss: Original plus Modellwahl
+
+- [x] Umfang reduziert: originale Claude-Code-Factory mit vorhandener Abo-Token-Anmeldung.
+- [x] Optionale Modellzuordnung für `check`, `build`, `accept`, `improve` ergänzt; `model` bleibt der kompatible Standard.
+- [x] Modell des gestarteten Jobs im Containerlabel gespeichert, damit spätere Konfigurationsänderungen dessen Metriken nicht verfälschen.
+- [x] 21/21 Regressionstests mit `node --test runner/main.test.ts` im vorhandenen lokalen Image `software-factory-job:opencode-test` bestanden. Dabei wurde nur Node als Testlaufzeit genutzt, kein Modellaufruf durchgeführt.
+
+Die folgende OpenCode-/Pocock-/Konfigurationsrepo-Roadmap ist vorläufig
+zurückgestellt und beschreibt nicht den aktuellen Implementierungsumfang.
+
 ### Kontext und Repository
 
 - [x] Verfügbaren letzten Abschnitt des Chats „MacBook als Softwarefabrik Server“ übernommen. Der Abruf enthielt fünf Gesprächsschritte samt früherer Roadmap, nicht den vollständigen historischen Verlauf.

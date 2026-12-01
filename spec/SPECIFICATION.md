@@ -2,6 +2,24 @@
 
 Stand: 1. Dezember 2026
 
+## Aktueller Umfang – ersetzt vorläufig die nachfolgende Ausbauplanung
+
+Neueste Nutzerentscheidung: Zunächst die originale SoftwareFactory mit direkter
+Claude-Code-CLI und vorhandener Claude-Abo-Authentifizierung verwenden. Einziger
+aktueller Ausbau ist die konfigurierbare Modellwahl je Aufgabe/Phase.
+
+- Harness bleibt vorerst Claude Code; Anmeldung wie im Original über
+  `claude setup-token` und `CLAUDE_CODE_OAUTH_TOKEN`.
+- Optionales `models`-Objekt mit `check`, `build`, `accept` und `improve`;
+  nicht konfigurierte Phasen verwenden das bestehende Feld `model`.
+- Keine automatische Eskalation. Konkrete Modellzuordnungen entscheidet der Nutzer.
+- Bestehender Starter-Kit-Ablauf bleibt Grundlage.
+- OpenCode-Umbau, Pocock-Integration, Providerwechsel und GitHub-Konfigurationsrepo
+  sind zurückgestellt. Die nachfolgenden Abschnitte dokumentieren die frühere
+  Ausbauplanung und sind kein Auftrag für die aktuelle Implementierung.
+- Entwicklung und Tests erfolgen lokal in Containern; kein Deployment auf den
+  Factory-Rechner vor einem getesteten Release.
+
 ## 1. Ziel und Betriebsmodell
 
 Den bestehenden Fork `mofd/software-factory` so weiterentwickeln, dass eine Factory auf dem **dedizierten Ubuntu-Factory-Rechner** Softwareprojekte über GitHub-Issues bearbeitet, prüft und als Pull Requests zur menschlichen Abnahme bereitstellt.
