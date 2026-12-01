@@ -57,10 +57,10 @@ abgeschlossenen Arbeitsschritts die noch offenen Schritte für den Nutzer auf.
 
 - Lokaler Klon: `/Users/mofd/Documents/dev/poc/software-factory`
 - Projekt-/Chat-Ordner: `/Users/mofd/Documents/ChatGPT/SoftwareFactory` (nicht der untersuchte Git-Klon)
-- Branch: `opencode` (Tracking von `origin/opencode`)
+- Branch: `with-multi-model` (Tracking von `origin/with-multi-model`; am 1. Dezember 2026 von `opencode` umbenannt)
 - Origin: `git@github.com:mofd/software-factory.git`
 - Ursprünglich analysierter Commit: `65d11b6` – `Anleitung: optionaler Umbau auf Matt Pococks Workflow`
-- Seitdem auf `opencode`: Modellwahl je Phase (`7fe25b4`), Prüfung der Modellnamen (`71c676e`), Pocock-Workflow (`e67ffe1`). Alle drei sind nach `origin/opencode` gepusht, aber nicht in `main` gemergt.
+- Seitdem auf `with-multi-model`: Modellwahl je Phase (`7fe25b4`), Prüfung der Modellnamen (`71c676e`), Pocock-Workflow (`e67ffe1`). Alle drei sind nach `origin/with-multi-model` gepusht, aber nicht in `main` gemergt.
 - Kein `upstream`-Remote eingerichtet. Das im README genannte Original ist `AlexPEClub/software-factory`.
 
 Git-Zustand und Werkzeuge können sich seit der Analyse geändert haben; vor der Weiterarbeit erneut prüfen. Diese Übergabe ist kein Nachweis eines laufenden Factory-Systems und kein vollständiges Transkript des früheren Chats.

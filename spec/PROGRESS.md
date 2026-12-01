@@ -22,7 +22,8 @@ Stand: 1. Dezember 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeut
 - Befunde aus dem Testlauf: Das Testrepo brauchte die Status-Labels aus `scripts/add-repo.sh` (sonst `repo:error`). `npm install` erzeugte eine ungetrackte `package-lock.json`, die `factory-verify` blockierte; der Agent hat sie committet. Der Filter für Sub-Issues (`parent`) wurde nicht wirksam geprüft, weil die Tickets ohnehin kein Label `factory` tragen. Die Gesamtzeile für Kosten in `claude.jsonl` ist nicht direkt belegt, weil das Job-Verzeichnis vom nächsten Lauf überschrieben wurde; die Werte in `metrics.jsonl` passen aber zu mehreren Aufrufen.
 - [ ] Sub-Issue-Filter gezielt prüfen (Ticket mit Label `factory` unter einer Spec) und die Gesamtzeile in `claude.jsonl` direkt nach einem Bau-Lauf kontrollieren.
 - [ ] Prüfen, ob die GitHub CLI auf dem Factory-Rechner das Feld `parent` kennt (ab 2.94). Im lokalen Runner-Container (gh 2.106.0) ist das erfüllt.
-- [ ] Entscheiden, wie die Änderungen auf den Factory-Rechner kommen: `opencode` nach `main` mergen oder Server-Klon auf `opencode` umstellen. Erst nach bestandenem lokalem Test.
+- [x] Entschieden: Der Factory-Rechner wird frisch eingerichtet und klont direkt den Branch `with-multi-model` (umbenannt aus `opencode`), kein Merge nach `main`.
+- [ ] Factory-Rechner mit `setup.sh` vom Branch `with-multi-model` einrichten, Config auf `pocock` stellen, Test-Repo anbinden und ersten Lauf prüfen.
 
 Die folgende OpenCode-/Konfigurationsrepo-Roadmap ist vorläufig zurückgestellt
 und beschreibt nicht den aktuellen Implementierungsumfang. Pocock-Punkte darin
@@ -154,4 +155,4 @@ Nach jedem abgeschlossenen Arbeitsschritt:
 3. Dem Nutzer unter dem Ergebnis die noch offenen Schritte auflisten.
 4. Planung, Implementierung, lokale Tests und Deployment weiterhin klar unterscheiden.
 
-Stand 1. Dezember 2026: Implementiert sind Modellwahl je Phase (`7fe25b4`), Prüfung der Modellnamen (`71c676e`) und der Pocock-Workflow (`e67ffe1`), alle auf `origin/opencode`. Kein Deployment auf den Factory-Rechner durchgeführt, kein echter Factory-Durchlauf getestet.
+Stand 1. Dezember 2026: Implementiert sind Modellwahl je Phase (`7fe25b4`), Prüfung der Modellnamen (`71c676e`) und der Pocock-Workflow (`e67ffe1`), alle auf `origin/with-multi-model` (früher `opencode`). Kein Deployment auf den Factory-Rechner durchgeführt, kein echter Factory-Durchlauf getestet.
