@@ -146,6 +146,26 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 - [ ] Passende Build-/Test-/Abnahmestrategie festlegen, gegebenenfalls Hardwareprüfung getrennt behandeln.
 - [ ] Projekt integrieren und Wiederverwendbarkeit der Factory nachweisen.
 
+## Vorgemerkt: Lokale Factory im Docker-Container
+
+Idee vom 2. Dezember 2026, noch nicht umgesetzt. Umsetzung später in einem eigenen Branch, der von `with-multi-model` abzweigt.
+
+**Ziel:** Neben der Factory auf dem Factory-Rechner soll eine zweite (oder weitere) Factory lokal laufen können, komplett in Docker. Für den Pocock-Testlauf am 1. Dezember wurde das schon von Hand gemacht: Runner-Image `sf-runner:test` (Job-Image plus `bun` und Docker-CLI, Runner steuert die Jobs über den gemounteten Docker-Socket), Config unter `~/.config/sf-test/`, Daten unter `/var/lib/sf-test` in der Docker-VM (gleicher Pfad im Runner-Container und auf dem Docker-Host, weil Job-Ordner per Pfad gemountet werden; auf dem Mac nicht in einem Mac-Ordner, weil Docker Desktop dort kein `chown` erlaubt). Dafür liegt bisher nichts im Repo.
+
+**Was heute einer zweiten Factory auf demselben Docker-Host im Weg steht:**
+
+- `runner/main.ts` übernimmt alle Container mit dem Label `software-factory=1`, also auch die Jobs einer anderen Factory.
+- Feste Namen und Pfade: `sf-caddy`, `sf-improve`, `sf-preview-…`, `/etc/software-factory/Caddyfile`, Vorschau-Ports ab 4001.
+- GitHub: Beide Factories kommentieren unter demselben Login. Jede Factory braucht daher eigene Repos.
+
+**Geplante Umsetzung:**
+
+- [ ] Optionales Config-Feld `instance` (z. B. `"local"`): Label `sf.instance=<name>`, Präfix für alle Container-Namen, eigener Caddy-Container und Caddyfile-Pfad, einstellbarer Start-Port der Vorschau (`preview.basePort`). Der Runner sieht nur Container der eigenen Instanz. Ohne `instance` bleibt alles wie heute (Server unverändert). Tests in `runner/main.test.ts`.
+- [ ] `runner/Dockerfile` ins Repo (nur das Rezept, kein Image): baut auf dem Job-Image auf und ergänzt `bun`, Docker-CLI und Runner-Code.
+- [ ] `local/compose.yml` und `scripts/local.sh` mit `up`, `down`, `logs`, `status`, `rollout`: baut Job- und Runner-Image lokal, legt Config und Secrets unter `~/.config/software-factory-<instanz>/` an, Daten unter `/var/lib/software-factory-<instanz>` (Docker-VM), startet den Runner mit `restart: unless-stopped`, prüft, dass kein Repo schon einer anderen Instanz gehört.
+- [ ] Doku `docs/local-factory.md`, Eintrag in `SPECIFICATION.md`.
+- [ ] Bisherigen Testaufbau `sf-test` auf das neue Schema umziehen.
+
 ## Fortschrittspflege
 
 Nach jedem abgeschlossenen Arbeitsschritt:
