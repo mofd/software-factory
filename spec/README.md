@@ -1,6 +1,6 @@
-# Übergabe an OpenCode
+# Übergabe und Arbeitsstand
 
-Stand: 1. Dezember 2026. Diese Dokumentation hält den bisherigen Gesprächs- und Analysestand fest. Sie unterscheidet bestätigte Entscheidungen, geprüfte Repository-Fakten und noch offene Arbeiten.
+Stand: 2. Dezember 2026. Diese Dokumentation hält den bisherigen Gesprächs- und Analysestand fest. Sie unterscheidet bestätigte Entscheidungen, geprüfte Repository-Fakten und noch offene Arbeiten.
 
 ## Zuerst lesen
 
@@ -11,47 +11,21 @@ Stand: 1. Dezember 2026. Diese Dokumentation hält den bisherigen Gesprächs- un
 
 **Die Factory wird auf dem dedizierten Factory-Rechner mit Ubuntu betrieben. Der Mac ist zunächst die Entwicklungs- und Vorbereitungsumgebung.**
 
-Auf dem Mac werden der Fork bearbeitet, die Integration vorbereitet und geeignete lokale Tests ausgeführt. Lokale Testcontainer sind kein produktiver Factory-Betrieb. Der Factory-Rechner bleibt bis zum ersten getesteten Release unverändert. Ein Deployment wurde in dieser Arbeit nicht durchgeführt. Serverzugang, tatsächlicher Installationsstand und Hardware sind vor dem späteren Deployment zu verifizieren.
+Auf dem Mac werden der Fork bearbeitet, die Integration vorbereitet und geeignete lokale Tests ausgeführt. Lokale Testcontainer sind kein produktiver Factory-Betrieb. Der Factory-Rechner bleibt bis zum ersten getesteten Release unverändert. Serverzugang, tatsächlicher Installationsstand und Hardware sind vor dem Deployment zu verifizieren.
 
-## Einstiegsprompt für OpenCode
+## Aktueller Beschluss
 
-**Aktueller Beschluss hat Vorrang:** Die Factory läuft weiter mit Claude Code als
-Harness. Umgesetzt sind die Modellwahl je Phase (mit Prüfung der Modellnamen) und
-Matt Pococks Workflow als global wählbarer Workflow `pocock` (Patch
-`docs/pocock/umbau.patch`, Commit `e67ffe1`). `starter-kit` bleibt Standard in
-`factory.config.example.json`. OpenCode-Harness und das GitHub-Konfigurationsrepo
-sind weiterhin zurückgestellt. Der folgende frühere Einstiegsprompt gilt erst
-wieder nach einer ausdrücklichen Entscheidung zum Ausbau.
+Die Factory läuft mit Claude Code als Harness; OpenCode ist derzeit keine Option
+(Entscheidung vom 2. Dezember 2026). Umgesetzt sind die Modellwahl je Phase (mit
+Prüfung der Modellnamen) und Matt Pococks Workflow als global wählbarer Workflow
+`pocock` (Patch `docs/pocock/umbau.patch`, Commit `e67ffe1`). `starter-kit`
+bleibt Standard in `factory.config.example.json`. Das GitHub-Konfigurationsrepo
+ist zurückgestellt.
 
-```text
-Lies spec/README.md, spec/SPECIFICATION.md und spec/PROGRESS.md sowie alle
-anwendbaren Repository-Anweisungen. Übernimm diesen Stand als Arbeitsgrundlage.
-
-Wir entwickeln den Fork mofd/software-factory auf dem Branch opencode.
-Die Factory soll auf dem dedizierten Ubuntu-Factory-Rechner laufen.
-Dieser Mac dient zunächst nur der Vorbereitung, Entwicklung und lokalen Prüfung.
-Verändere oder deploye den Factory-Rechner in dieser Vorbereitungsphase nicht.
-
-Beginne mit einer Prüfung des aktuellen Git- und Werkzeugstands. Hole die
-ausstehenden Regressionstests nach, sofern eine geeignete Runtime verfügbar ist.
-Konkretisiere danach die noch offenen Integrationsentscheidungen für OpenCode
-und Matt Pococks Workflow auf Grundlage des tatsächlichen Codes und der
-offiziellen Dokumentation. Übernimm den vorhandenen Patch nicht ungeprüft.
-
-Bestätigte Vorgaben: OpenCode ist immer das Agent-Harness. Provider und Modell
-sind davon unabhängig über OpenCode auswählbar. Claude ist eine Provideroption,
-keine alternative Factory-Runtime; seine Anmeldung wird nur benötigt, wenn ein
-Claude-Zugangsweg ausgewählt ist. Ein OPENCODE_API_KEY ist keine allgemeine
-Voraussetzung. Matt Pocock ist der global aktive Ziel-Workflow, Starter-Kit
-bleibt auswählbar, lokale Vorbereitung erfolgt ausschließlich mit OpenCode,
-das anfängliche monatliche API-Budget beträgt 20 EUR.
-
-Arbeite nach KISS, YAGNI, SOLID und DRY und halte den Fork möglichst
-upstream-kompatibel. Erhalte lokale Änderungen. Halte diese Spezifikation und
-den Fortschritt bei neuen Entscheidungen und abgeschlossenen Arbeiten aktuell.
-Melde nur tatsächlich geprüfte Ergebnisse als bestanden. Liste am Ende jedes
-abgeschlossenen Arbeitsschritts die noch offenen Schritte für den Nutzer auf.
-```
+Arbeitsweise: KISS, YAGNI, SOLID und DRY; den Fork möglichst upstream-kompatibel
+halten; lokale Änderungen erhalten; nur tatsächlich geprüfte Ergebnisse als
+bestanden melden; Spezifikation und Fortschritt bei neuen Entscheidungen und
+abgeschlossenen Arbeiten aktuell halten.
 
 ## Bekannter Repository-Stand
 

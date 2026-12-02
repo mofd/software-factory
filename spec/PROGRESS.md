@@ -25,8 +25,9 @@ Stand: 1. Dezember 2026. `[x]` bedeutet tatsächlich durchgeführt; `[ ]` bedeut
 - [x] Entschieden: Der Factory-Rechner wird frisch eingerichtet und klont direkt den Branch `with-multi-model` (umbenannt aus `opencode`), kein Merge nach `main`.
 - [ ] Factory-Rechner mit `setup.sh` vom Branch `with-multi-model` einrichten, Config auf `pocock` stellen, Test-Repo anbinden und ersten Lauf prüfen.
 
-Die folgende OpenCode-/Konfigurationsrepo-Roadmap ist vorläufig zurückgestellt
-und beschreibt nicht den aktuellen Implementierungsumfang. Pocock-Punkte darin
+- [x] Entschieden am 2. Dezember 2026: OpenCode ist derzeit keine Option. Die Factory bleibt bei Claude Code als Harness; die OpenCode-Planung (Harness, Providerwechsel, `OPENCODE_API_KEY`) ist aus `spec/` entfernt.
+
+Die folgenden Abschnitte dokumentieren die frühere Analyse. Pocock-Punkte darin
 sind durch den Abschnitt oben teilweise überholt.
 
 ### Kontext und Repository
@@ -59,23 +60,18 @@ sind durch den Abschnitt oben teilweise überholt.
 
 ### Zielrichtung und Pocock
 
-- [x] Architektur klargestellt: OpenCode ist immer das Harness; Provider und Modell sind unabhängig über OpenCode auswählbar.
-- [x] Claude als Provideroption statt als alternative Factory-Runtime eingeordnet. Claude-Zugänge und OpenCode-Console-Zugänge dürfen nicht gleichgesetzt werden.
-- [x] Festgelegt, dass kein universeller `OPENCODE_API_KEY` vorausgesetzt wird und nur der jeweils ausgewählte Provider seine Authentifizierung verlangen darf.
 - [x] Matt Pocock als globalen Ziel-Standardworkflow festgelegt; Starter-Kit bleibt auswählbar.
-- [x] Ausschließlich OpenCode für die lokale Vorbereitung festgelegt.
-- [x] Direkte Anbieter-APIs als erste Anbindung festgelegt; noch kein Anbieter/Modell ausgewählt.
 - [x] Anfangsbudget von 20 EUR/Monat festgehalten.
 - [x] Pocock-Anleitung und mitgelieferten Patch untersucht.
 - [x] `git apply --check docs/pocock/umbau.patch`: bestanden (damals noch nicht angewendet; inzwischen angewendet, siehe oben).
-- [x] Offizielle OpenCode-Dokumentation und die Original-Skills `implement-spec`/`to-tickets` am im Patch festgelegten Commit gelesen.
+- [x] Die Original-Skills `implement-spec`/`to-tickets` am im Patch festgelegten Commit gelesen.
 - [x] Notwendigkeit von Skill-Kompatibilitätsprüfung, wiederaufnehmbarer Ticketverarbeitung und Begrenzung der Unteragenten festgestellt.
 - [x] Betriebsmodell ausdrücklich klargestellt: Factory-Rechner als Laufzeitumgebung; Mac zunächst nur Vorbereitung und Entwicklung.
 - [x] Übergabedokumentation unter `spec/` erstellt.
 
 ## Nur aus dem früheren Chat übernommen, nicht verifiziert
 
-Der frühere Plan bezeichnete Ubuntu-Einrichtung, SSH-Absicherung, Headless-Betrieb, Codex-CLI-Installation und GitHub-Fork als bereits erledigt. In dieser Arbeit wurde der Factory-Rechner nicht kontaktiert. Diese Angaben ersetzen keine Bestandsaufnahme vor einem Deployment. Die Nutzung von OpenCode auf dem Factory-Rechner ist noch nicht eingerichtet oder nachgewiesen.
+Der frühere Plan bezeichnete Ubuntu-Einrichtung, SSH-Absicherung, Headless-Betrieb, Codex-CLI-Installation und GitHub-Fork als bereits erledigt. In dieser Arbeit wurde der Factory-Rechner nicht kontaktiert. Diese Angaben ersetzen keine Bestandsaufnahme vor einem Deployment.
 
 ## Noch zu erledigen – in Arbeitsreihenfolge
 
@@ -93,8 +89,6 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 
 ### 2. Zielarchitektur und Schnittstellen konkretisieren
 
-- [ ] OpenCode-Version, einheitlichen Aufruf, Skill-Bereitstellung, providerspezifische Authentifizierung und providerunabhängiges Ergebnisformat konkret verifizieren.
-- [ ] Kleine durchgängige OpenCode-Harness-Anbindung einschließlich Verbesserungs-Lauf definieren; keinen zweiten Claude-Harness einführen.
 - [ ] Globale Workflow-Umschaltung und Umgang mit bestehenden Konfigurationen festlegen.
 - [ ] Branchbasierte Konfigurationsübernahme aus `sofware-factory-config` implementieren: vor jedem Phasenlauf aktualisieren und validieren, Commit festhalten, bei Abruf-/Validierungsfehler keinen neuen Lauf starten.
 - [ ] Projekt-/Runtime-Erweiterungen und nicht webbasierte Abnahme berücksichtigen.
@@ -102,8 +96,7 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 
 ### 3. Modell-, Kosten- und Ressourcenstrategie
 
-- [ ] Über OpenCode nutzbare Provider, Zugangswege und konkrete Modelle anhand aktueller Primärquellen und benötigter Fähigkeiten vergleichen.
-- [ ] Modellwahl je Aufgabe/Phase und gegebenenfalls Eskalation festlegen.
+- [ ] Konkrete Claude-Modelle je Phase anhand gemessener Qualität und Kosten festlegen (Modellwahl je Phase ist implementiert, die Zuordnung entscheidet der Nutzer).
 - [ ] Durchsetzung des 20-EUR-Monatsbudgets einschließlich laufender Jobs, Wiederholungen, Unteragenten, unbekannter Kosten und Währungsumrechnung spezifizieren.
 - [ ] Containerparallelität und Unteragentenparallelität getrennt begrenzen; Zielhardware vor endgültiger Dimensionierung verifizieren.
 
@@ -111,16 +104,13 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 
 - [ ] Benötigte lokale und serverseitige Skills sowie deren Abhängigkeiten vollständig erfassen.
 - [x] Feste Skill-Version und Lizenzübernahme vorsehen (im Patch: Commit `d6539114…`, Lizenzdatei wird mitkopiert).
-- [ ] OpenCode-Kompatibilität praktisch nachweisen (zurückgestellt, Pocock läuft derzeit mit Claude Code).
 - [ ] Mehrstufigen Ablauf, Unteraufgaben, Integrationbranch, Worktrees und Wiederaufnahme konkretisieren.
 - [x] Vorhandenen Patch gelesen und angewendet (Commit `e67ffe1`); Konflikte zugunsten der Modellwahl gelöst. Funktion noch nicht praktisch getestet.
 - [x] Starter-Kit als alternative globale Auswahl und menschlichen Merge erhalten (statisch geprüft, `starter-kit` bleibt Standard).
 
 ### 5. Lokal implementieren und testen
 
-- [ ] Einheitliche OpenCode-Anbindung, unabhängige Provider-/Modellkonfiguration und Ergebnis-/Kostenaufbereitung implementieren.
-- [ ] Pocock-Workflow und lokale OpenCode-Skills integrieren.
-- [ ] Relevante Regressionstests ergänzen: Providerwechsel bei unverändertem OpenCode-Harness, beide Workflows, Fehler, Wiederaufnahme, Budget, Ticket-Duplikate und Unteraufgabenfilter.
+- [ ] Relevante Regressionstests ergänzen: beide Workflows, Fehler, Wiederaufnahme, Budget, Ticket-Duplikate und Unteraufgabenfilter.
 - [ ] Images reproduzierbar bauen; benötigte Tool-Versionen festlegen.
 - [ ] Kontrollierten Integrationstest in einem Testrepository durchführen; produktive Projekte nicht als unbeabsichtigte Testumgebung verwenden.
 - [ ] Änderungen prüfen und für ein getestetes Release vorbereiten; Git-Commits/Pushes nachvollziehbar dokumentieren.
@@ -130,7 +120,7 @@ zuordenbar; Zugangsdaten bleiben separat. Diese Funktion ist noch nicht implemen
 - [ ] Erst nach bestandenem lokalen Teststand: tatsächliches Ubuntu-System, Hardware, Docker, Zugänge und bestehende Installation prüfen.
 - [ ] Konfiguration und Daten sichern; konkreten Release- und Rollback-Ablauf festlegen.
 - [ ] Getestetes Release auf dem **Factory-Rechner** bereitstellen und Dienst starten.
-- [ ] OpenCode-/Pocock-Durchlauf dort prüfen, Ressourcen und Kosten messen.
+- [ ] Pocock-Durchlauf dort prüfen, Ressourcen und Kosten messen.
 - [ ] Wiederanlauf und Rollback verifizieren; Betriebsanleitung aktualisieren.
 
 ### 7. Erstes Referenzprojekt
