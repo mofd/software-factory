@@ -31,6 +31,7 @@ einer Build-Phase verwenden deren Modell; es gibt keine automatische Eskalation.
 Eine Software Factory mit Claude Code, die rund um die Uhr auf deinem eigenen Server läuft.
 
 Optional: Matt Pococks Workflow, siehe [docs/pocock-workflow.md](docs/pocock-workflow.md) (Umbau aktiv in diesem Fork).
+Neues Projekt anlegen und Issues erzeugen: [docs/neues-projekt.md](docs/neues-projekt.md) (in ASD-STE100: [docs/new-project-ste.md](docs/new-project-ste.md)).
 
 > 🖥️ **Server:** Die Factory läuft auf einem Linux-VPS. Getestet ist sie auf dem **Hostinger KVM 2** (2 CPU-Kerne, 8 GB RAM) mit der Vorlage „Ubuntu 24.04 mit Claude Code“.
 > Server holen: **[hostinger.com/alexclaude](https://hostinger.com/alexclaude)**. Mit dem Code **`ALEXCLAUDE`** sparst du zusätzlich 10 %.
