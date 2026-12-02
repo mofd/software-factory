@@ -227,8 +227,42 @@ export function humanCommentsSinceFactory(cfg: Config, issue: Issue): Comment[] 
   return issue.comments.slice(last + 1).filter((c) => !c.body.includes(MARK) && isTrusted(cfg, loginOf(c)));
 }
 
-async function listOpenIssues(cfg: Config, repo: string): Promise<Issue[]> {
-  const args = ["issue", "list", "-R", repo, "--label", cfg.label, "--state", "open", "--limit", "100", "--json"];
+// Issues direkt über GraphQL holen: Das liest den aktuellen Stand. `gh issue list --label` nutzt dagegen
+// GitHubs Suchindex, der bei Störungen minutenlang hinterherhinkt, ohne einen Fehler zu melden.
+const ISSUES_QUERY = `query($owner: String!, $name: String!, $label: String!, $state: IssueState!, $first: Int!, $field: IssueOrderField!, $direction: OrderDirection!) {
+  repository(owner: $owner, name: $name) {
+    issues(labels: [$label], states: [$state], first: $first, orderBy: {field: $field, direction: $direction}) {
+      nodes { number title body url labels(first: 50) { nodes { name } } comments(last: 100) { nodes { author { login } body createdAt } } parent { number } }
+    }
+  }
+}`;
+
+/** GraphQL-Antwort in das Issue-Format von `gh issue list --json` umwandeln */
+export function toIssues(res: any): Issue[] {
+  const nodes = res?.data?.repository?.issues?.nodes;
+  if (!Array.isArray(nodes)) throw new Error(`Unerwartete GraphQL-Antwort: ${JSON.stringify(res?.errors ?? res).slice(0, 300)}`);
+  return nodes.map((n: any) => ({
+    number: n.number, title: n.title, body: n.body ?? "", url: n.url,
+    labels: n.labels?.nodes ?? [], comments: n.comments?.nodes ?? [], parent: n.parent ?? null,
+  }));
+}
+
+/** Offene bzw. geschlossene Issues mit Label: direkt per GraphQL, bei einem Fehler über die Suche */
+export async function listIssues(repo: string, label: string, state: "open" | "closed", limit: number): Promise<Issue[]> {
+  const [owner, name] = repo.split("/");
+  const [field, direction] = state === "open" ? ["CREATED_AT", "ASC"] : ["UPDATED_AT", "DESC"];
+  try {
+    const out = await gh(["api", "graphql", "-f", `query=${ISSUES_QUERY}`, "-f", `owner=${owner}`, "-f", `name=${name}`,
+      "-f", `label=${label}`, "-f", `state=${state.toUpperCase()}`, "-F", `first=${limit}`, "-f", `field=${field}`, "-f", `direction=${direction}`]);
+    return toIssues(JSON.parse(out));
+  } catch (e) {
+    log("issues:fallback", { repo, label, state, error: redact(String(e)).slice(0, 300) });
+    return searchIssues(repo, label, state, limit);
+  }
+}
+
+async function searchIssues(repo: string, label: string, state: "open" | "closed", limit: number): Promise<Issue[]> {
+  const args = ["issue", "list", "-R", repo, "--label", label, "--state", state, "--limit", String(limit), "--json"];
   try { return JSON.parse(await gh([...args, "number,title,body,url,labels,comments,parent"])); }
   catch (e) {
     // Ältere GitHub CLI kennt das Feld "parent" noch nicht
@@ -692,7 +726,7 @@ async function lostJob(cfg: Config, repo: string, issue: Issue): Promise<boolean
 }
 
 async function tickRepo(cfg: Config, repo: string, containers: Container[], slots: { free: number }) {
-  const issues: Issue[] = (await listOpenIssues(cfg, repo))
+  const issues: Issue[] = (await listIssues(repo, cfg.label, "open", 100))
     // Sub-Issues (z. B. Tickets aus /to-tickets) sind Teil ihrer Spec und keine eigenen Aufgaben
     .filter((i) => !i.parent);
   issues.sort((a, b) => a.number - b.number); // älteste zuerst
@@ -713,8 +747,7 @@ async function tickRepo(cfg: Config, repo: string, containers: Container[], slot
   }
 
   // Review abgeschlossen: PR gemergt → Fertig
-  const closed: Issue[] = JSON.parse(await gh(["issue", "list", "-R", repo, "--label", "factory:review", "--state", "closed",
-    "--json", "number,title,body,url,labels,comments", "--limit", "20"]));
+  const closed: Issue[] = await listIssues(repo, "factory:review", "closed", 20);
   for (const issue of [...closed, ...issues.filter((i) => stageOf(i) === "review")]) {
     if (await findPr(repo, issue.number, "merged")) {
       await setStage(repo, issue, "done");

@@ -179,17 +179,22 @@ import { finish } from "./main.ts";
 type Call = { cmd: string[]; stdin: string };
 const calls: Call[] = [];
 let headSha = "abc1234";
+const fake = { graphql: "" as string | null, search: "[]" }; // graphql: null = Aufruf schlägt fehl
 (globalThis as any).Bun = {
   spawn(cmd: string[], opts: any) {
     const call: Call = { cmd, stdin: "" };
     calls.push(call);
-    let out = "";
+    let out = "", err = "", code = 0;
     if (cmd[0] === "gh" && cmd[1] === "issue" && cmd[2] === "view") out = JSON.stringify(issue([]));
+    if (cmd[0] === "gh" && cmd[1] === "issue" && cmd[2] === "list") out = fake.search;
+    if (cmd[0] === "gh" && cmd[1] === "api" && cmd[2] === "graphql") {
+      if (fake.graphql === null) { err = "HTTP 502: Bad Gateway"; code = 1; } else out = fake.graphql;
+    }
     if (cmd[0] === "gh" && cmd[1] === "api" && String(cmd[2]).includes("/git/ref/heads/")) out = headSha + "\n";
     if (cmd[0] === "gh" && cmd[1] === "pr" && cmd[2] === "diff") out = "src/app/page.tsx\n";
     return {
-      stdout: new Blob([out]).stream(), stderr: new Blob([""]).stream(), kill() {},
-      exited: (async () => { if (opts.stdin instanceof Blob) call.stdin = await opts.stdin.text(); return 0; })(),
+      stdout: new Blob([out]).stream(), stderr: new Blob([err]).stream(), kill() {},
+      exited: (async () => { if (opts.stdin instanceof Blob) call.stdin = await opts.stdin.text(); return code; })(),
     };
   },
 };
@@ -256,4 +261,46 @@ test("Fehlerkommentar enthält keine Server-Dateien und keine Tokens", async () 
     startedAt: "2026-11-11T10:00:00Z", finishedAt: "2026-11-11T10:05:00Z", exitCode: 1 });
   const posted = calls.map((x) => x.stdin).join("\n");
   assert.ok(!posted.includes("GEHEIM"));
+});
+
+// ---------- Issues abfragen: direkt per GraphQL, Suche nur als Rückfall ----------
+
+import { listIssues, toIssues } from "./main.ts";
+
+const gqlIssue = (number: number, extra: Record<string, unknown> = {}) => ({
+  number, title: `T${number}`, body: null, url: `u${number}`,
+  labels: { nodes: [{ name: "factory" }] },
+  comments: { nodes: [{ author: { login: "mofd" }, body: "hi", createdAt: "2026-12-02T10:00:00Z" }, { author: null, body: "x", createdAt: "2026-12-02T11:00:00Z" }] },
+  parent: null, ...extra,
+});
+const gqlAnswer = (...nodes: unknown[]) => JSON.stringify({ data: { repository: { issues: { nodes } } } });
+
+test("toIssues übernimmt Labels, Kommentare und parent im bisherigen Format", () => {
+  const [a, b] = toIssues(JSON.parse(gqlAnswer(gqlIssue(6), gqlIssue(7, { parent: { number: 6 } }))));
+  assert.deepEqual(a.labels, [{ name: "factory" }]);
+  assert.equal(a.body, "");
+  assert.equal(a.comments.length, 2);
+  assert.equal(a.comments[1].author, null);
+  assert.equal(a.parent, null);
+  assert.deepEqual(b.parent, { number: 6 });
+  assert.deepEqual(toIssues(JSON.parse(gqlAnswer())), []);
+  assert.throws(() => toIssues({ data: { repository: null }, errors: [{ message: "Could not resolve" }] }), /GraphQL/);
+});
+
+test("listIssues fragt GraphQL ab und nutzt die Suche nicht", async () => {
+  fake.graphql = gqlAnswer(gqlIssue(6)); fake.search = "[]"; calls.length = 0;
+  const issues = await listIssues("a/b", "factory", "open", 100);
+  assert.deepEqual(issues.map((i) => i.number), [6]);
+  const q = calls.find((x) => x.cmd[2] === "graphql")!.cmd;
+  for (const v of ["owner=a", "name=b", "label=factory", "state=OPEN", "first=100"]) assert.ok(q.includes(v), v);
+  assert.ok(!calls.some((x) => x.cmd[1] === "issue" && x.cmd[2] === "list"));
+});
+
+test("listIssues fällt bei einem GraphQL-Fehler auf die Suche zurück", async () => {
+  fake.graphql = null; fake.search = JSON.stringify([{ number: 1, title: "T", body: "B", url: "u", labels: [], comments: [] }]); calls.length = 0;
+  const issues = await listIssues("a/b", "factory:review", "closed", 20);
+  assert.deepEqual(issues.map((i) => i.number), [1]);
+  const s = calls.find((x) => x.cmd[1] === "issue" && x.cmd[2] === "list")!.cmd;
+  for (const v of ["factory:review", "closed", "20"]) assert.ok(s.includes(v), v);
+  fake.graphql = "";
 });
