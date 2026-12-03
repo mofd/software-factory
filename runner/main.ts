@@ -789,6 +789,7 @@ export type DashboardSnapshot = {
   runner: {
     startedAt: string; draining: string | null; updatePending: string | null; autoUpdateMinutes: number | null;
     updateCheck: UpdateCheckResult | null;
+    shutdown: ShutdownInfo | null;
     maxParallel: number; workflow: string; model: string; models: Config["models"]; pollSeconds: number; jobTimeoutMinutes: number;
     jobToken: string; improveToken: string; tokenWarnings: string[];
   };
@@ -824,6 +825,7 @@ export function buildSnapshot(cfg: Config, parts: {
       updatePending: existsSync(pendingFile) ? readFileSync(pendingFile, "utf8").trim().slice(0, 7) : null,
       autoUpdateMinutes: cfg.autoUpdate?.everyMinutes ?? null,
       updateCheck: lastUpdateResult,
+      shutdown: shutdownInfo(cfg),
       maxParallel: cfg.maxParallel, workflow: cfg.workflow, model: cfg.model, models: cfg.models,
       pollSeconds: cfg.pollSeconds, jobTimeoutMinutes: cfg.jobTimeoutMinutes,
       jobToken: tokenSource("job"), improveToken: tokenSource("improve"), tokenWarnings: dash.tokenWarnings,
@@ -923,8 +925,35 @@ export async function handleDashboard(req: Request, cfgNow: Config | null = dash
 const SHUTDOWN_UNIT = "factory-shutdown";
 const shutdownScript = () => join(FACTORY_DIR, "scripts", "factory-shutdown.sh");
 
+export type ShutdownInfo = { since: string; deadline: string; log: string[] };
+
+/**
+ * Zustand des Herunterfahrens für das Dashboard: seit wann, spätestens wann aus, letzte Zeilen aus dem Log.
+ * Die Zeitgrenze rechnet wie das Skript: jobTimeoutMinutes plus 15 Minuten ab dem Anlegen der drain-Datei.
+ */
+export function shutdownInfo(cfg: Config): ShutdownInfo | null {
+  const drain = join(cfg.dataDir, "drain");
+  if (!existsSync(drain)) return null;
+  const since = statSync(drain).mtimeMs;
+  const logFile = process.env.FACTORY_SHUTDOWN_LOG ?? "/var/log/factory-shutdown.log";
+  let log: string[] = [];
+  try {
+    const lines = readFileSync(logFile, "utf8").trimEnd().split("\n");
+    // Nur der aktuelle Durchlauf: ab der letzten Zeile „Auslaufen gestartet“
+    const start = lines.findLastIndex((l) => l.includes("Auslaufen gestartet"));
+    log = (start >= 0 ? lines.slice(start) : []).slice(-8).map((l) => redact(l).slice(0, 300));
+  } catch { /* Log fehlt oder ist nicht lesbar: Dashboard zeigt dann nur Zeitpunkte */ }
+  return {
+    since: new Date(since).toISOString(),
+    deadline: new Date(since + (cfg.jobTimeoutMinutes + 15) * 60_000).toISOString(),
+    log,
+  };
+}
+
 function setSnapshotDraining(draining: string | null) {
-  if (dash.snapshot) dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, draining } };
+  if (!dash.snapshot) return;
+  const cfg = dashboardCfg;
+  dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, draining, shutdown: cfg ? shutdownInfo(cfg) : null } };
 }
 
 export async function startShutdown(cfg: Config): Promise<Response> {

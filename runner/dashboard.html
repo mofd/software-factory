@@ -69,6 +69,8 @@
   .action span { color: var(--muted); }
   .action button.danger { border-color: var(--bad); background: var(--bad); color: #fff; font-weight: 600; }
   .action button.danger:hover:not(:disabled) { filter: brightness(1.1); }
+  .shutlog { margin: 8px 0 0; padding: 8px 10px; background: var(--neutral-bg); border-radius: 6px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; color: var(--muted); }
+  .b-off { background: var(--neutral-bg); color: var(--text); }
 </style>
 </head>
 <body>
@@ -116,6 +118,7 @@
       <div id="system"></div>
       <div class="action"><button id="update-btn" type="button">Jetzt nach Updates suchen</button><span id="update-result"></span></div>
       <div class="action"><button id="shutdown-btn" type="button" class="danger">Factory herunterfahren</button><span id="shutdown-result"></span></div>
+      <div id="shutdown-log"></div>
     </section>
   </div>
 </main>
@@ -139,7 +142,7 @@ const RESULT = {
   unresolved: ["Abnahme nicht bestanden", "b-bad"], failed: ["Fehlgeschlagen", "b-bad"],
 };
 
-let data = null, range = "tage7", checking = false, shuttingBusy = false, shutdownError = "";
+let data = null, range = "tage7", checking = false, shuttingBusy = false, shutdownError = "", offline = false;
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -169,12 +172,14 @@ function renderHeader(d) {
   fill("version", v ? `${v.branch} · ${v.commit} · ${v.subject}` : "Version unbekannt");
   const r = d.runner;
   let state = ["läuft", "b-ok"];
-  if (r.draining === "shutdown") state = ["fährt herunter: keine neuen Phasen", "b-warn"];
+  // Antwortet der Runner nicht mehr, während er herunterfährt, ist das das erwartete Ende und kein Fehler
+  if (offline) state = r.draining === "shutdown" ? ["Factory heruntergefahren", "b-off"] : ["Runner nicht erreichbar", "b-bad"];
+  else if (r.draining === "shutdown") state = ["fährt herunter: keine neuen Phasen", "b-warn"];
   else if (r.draining === "update") state = [`Update auf ${r.updatePending ?? "neuen Stand"}: keine neuen Phasen`, "b-warn"];
   else if (r.updatePending) state = [`Update ${r.updatePending} ausstehend`, "b-info"];
   const st = document.getElementById("state");
   st.className = `badge ${state[1]}`; st.textContent = state[0];
-  fill("updated", `Stand ${ago(d.updatedAt)}`);
+  fill("updated", offline ? `letzter Stand ${ago(d.updatedAt)}` : `Stand ${ago(d.updatedAt)}`);
 }
 
 function renderJobs(d) {
@@ -291,11 +296,20 @@ document.getElementById("update-btn").addEventListener("click", checkUpdate);
 function renderShutdown(d) {
   const btn = document.getElementById("shutdown-btn");
   const active = d.runner.draining === "shutdown";
+  const sd = d.runner.shutdown;
+  if (offline && active) {
+    btn.disabled = true; btn.className = ""; btn.textContent = "Heruntergefahren";
+    fill("shutdown-result", "Der Runner ist gestoppt, der Rechner schaltet sich aus. Wieder einschalten: am Rechner selbst.");
+    fill("shutdown-log", ...(sd?.log?.length ? [el("pre", { class: "shutlog" }, sd.log.join("\n"))] : []));
+    return;
+  }
+  fill("shutdown-log", ...(active && sd?.log?.length ? [el("pre", { class: "shutlog" }, sd.log.join("\n"))] : []));
   btn.disabled = shuttingBusy;
   btn.className = active ? "" : "danger";
   btn.textContent = shuttingBusy ? "Bitte warten …" : active ? "Herunterfahren abbrechen" : "Factory herunterfahren";
   fill("shutdown-result", shutdownError ? `Fehler: ${shutdownError}`
-    : active ? `Fährt herunter: keine neuen Phasen. ${d.jobs.length ? `Wartet auf ${d.jobs.length} laufende ${d.jobs.length === 1 ? "Phase" : "Phasen"}.` : "Keine Phase läuft mehr, der Rechner schaltet sich gleich aus."}`
+    : active ? `Fährt herunter: keine neuen Phasen. ${d.jobs.length ? `Wartet auf ${d.jobs.length} laufende ${d.jobs.length === 1 ? "Phase" : "Phasen"}.` : "Keine Phase läuft mehr, der Rechner schaltet sich gleich aus."}${
+        sd ? ` Gestartet ${time(sd.since)}, spätestens aus um ${new Date(sd.deadline).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}.` : ""}`
     : "Laufende Phasen enden zuerst. Danach schaltet sich der Rechner aus.");
 }
 
@@ -337,11 +351,13 @@ async function load() {
   try {
     const res = await fetch("api/status", { cache: "no-store" });
     const d = await res.json();
-    if (!d.updatedAt) { fill("updated", "Der Runner sammelt gerade die ersten Daten …"); return; }
-    data = d; render();
+    if (!d.updatedAt) { offline = false; fill("updated", "Der Runner sammelt gerade die ersten Daten …"); return; }
+    offline = false; data = d; render();
   } catch (e) {
-    const st = document.getElementById("state");
-    st.className = "badge b-bad"; st.textContent = "Runner nicht erreichbar";
+    // Caddy antwortet 502, wenn der Runner steht; ist der Rechner aus, scheitert fetch ganz
+    offline = true;
+    if (data) render();
+    else { const st = document.getElementById("state"); st.className = "badge b-bad"; st.textContent = "Runner nicht erreichbar"; }
   }
 }
 

@@ -415,7 +415,7 @@ test("Token-Variablen werden aus Texten entfernt", () => {
 
 // ---------- Dashboard ----------
 
-import { buildSnapshot, dash, handleDashboard, actionAllowed } from "./main.ts";
+import { buildSnapshot, dash, handleDashboard, actionAllowed, shutdownInfo } from "./main.ts";
 
 test("Caddy: Dashboard auf Port 4000 mit Passwort, abschaltbar", () => {
   const on = caddyConfig(cfg({ preview: { host: "1.2.3.4", password: "x" } }), [1], "HASH");
@@ -594,4 +594,24 @@ test("Dashboard-Herunterfahren: startet factory-shutdown als eigene systemd-Einh
   const cancel = await handleDashboard(req("/api/shutdown-cancel", { "x-factory-action": "1" }), config);
   assert.equal((await cancel.json()).result, "abgebrochen");
   assert.ok(calls.some((x) => x.cmd.join(" ").endsWith("scripts/factory-shutdown.sh --cancel")));
+});
+
+test("Dashboard-Herunterfahren: Schnappschuss zeigt Start, Zeitgrenze und nur den aktuellen Log-Durchlauf", () => {
+  const config = cfg({ repos: ["a/b"], jobTimeoutMinutes: 90 });
+  assert.equal(shutdownInfo(config), null, "ohne drain-Datei kein Herunterfahren");
+  const logFile = join(config.dataDir, "shutdown.log");
+  writeFileSync(logFile, [
+    "2026-12-01 10:00:00 Auslaufen gestartet. alter Durchlauf", "2026-12-01 10:05:00 Auslaufen abgebrochen (drain-Datei entfernt).",
+    "2026-12-03 20:00:00 Auslaufen gestartet. Neue Phasen werden nicht mehr gestartet. Zeitgrenze: 105 Minuten.",
+    "2026-12-03 20:00:00 Warte auf: a/b#7/build (running)",
+  ].join("\n") + "\n");
+  process.env.FACTORY_SHUTDOWN_LOG = logFile;
+  writeFileSync(join(config.dataDir, "drain"), "");
+  const info = shutdownInfo(config)!;
+  assert.equal(info.log.length, 2);
+  assert.match(info.log[1], /Warte auf: a\/b#7\/build/);
+  assert.equal(Date.parse(info.deadline) - Date.parse(info.since), 105 * 60_000);
+  const snap = buildSnapshot(config, { containers: [], improving: false, draining: "shutdown", previews: [] });
+  delete process.env.FACTORY_SHUTDOWN_LOG;
+  assert.equal(snap.runner.shutdown?.log.length, 2);
 });
