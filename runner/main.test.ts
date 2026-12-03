@@ -415,7 +415,7 @@ test("Token-Variablen werden aus Texten entfernt", () => {
 
 // ---------- Dashboard ----------
 
-import { buildSnapshot, dash } from "./main.ts";
+import { buildSnapshot, dash, handleDashboard, actionAllowed } from "./main.ts";
 
 test("Caddy: Dashboard auf Port 4000 mit Passwort, abschaltbar", () => {
   const on = caddyConfig(cfg({ preview: { host: "1.2.3.4", password: "x" } }), [1], "HASH");
@@ -457,4 +457,36 @@ test("Dashboard-Schnappschuss: laufende Jobs mit Titel und Schritt, Aufgaben, Ke
   assert.equal(snap.runner.jobToken, "eigener Token");
   assert.ok(!JSON.stringify(snap).includes("geheim"), "keine Token-Werte im Schnappschuss");
   dash.issues.clear();
+});
+
+// ---------- Dashboard: Update-Prüfung per Button ----------
+
+const post = (headers: Record<string, string> = {}) =>
+  new Request("http://dash.local:4000/api/update-check", { method: "POST", headers: { host: "dash.local:4000", ...headers } });
+
+test("Dashboard-Aktion: nur POST mit eigenem Header und passender Herkunft", () => {
+  assert.equal(actionAllowed(post({ "x-factory-action": "1" })), true, "ohne Origin (z. B. curl)");
+  assert.equal(actionAllowed(post({ "x-factory-action": "1", origin: "http://dash.local:4000" })), true, "eigene Seite");
+  assert.equal(actionAllowed(post()), false, "ohne Header");
+  assert.equal(actionAllowed(post({ "x-factory-action": "1", origin: "https://boese.example" })), false, "fremde Seite");
+  assert.equal(actionAllowed(post({ "x-factory-action": "1", origin: "null" })), false, "Origin null");
+  assert.equal(actionAllowed(new Request("http://dash.local:4000/api/update-check", { headers: { "x-factory-action": "1" } })), false, "GET");
+});
+
+test("Dashboard-Button: Prüfung läuft mit denselben Regeln, abgelehnt ohne Header oder ohne autoUpdate", async () => {
+  const config = cfg({ repos: ["a/b"], autoUpdate: { everyMinutes: 15 } });
+  assert.equal((await handleDashboard(post(), config)).status, 403);
+  assert.equal((await handleDashboard(post({ "x-factory-action": "1" }), cfg({ repos: ["a/b"] }))).status, 409);
+  // Steht schon ein Update aus, meldet die Prüfung es, statt ein zweites anzulegen
+  writeFileSync(join(config.dataDir, "update-pending"), B + "\n");
+  calls.length = 0;
+  const res = await handleDashboard(post({ "x-factory-action": "1" }), config);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.result, "ausstehend");
+  assert.equal(body.to, B.slice(0, 7));
+  assert.ok(!calls.some((x) => x.cmd[0] === "systemd-run"), "der Button startet kein Update selbst");
+  assert.equal(readFileSync(join(config.dataDir, "update-pending"), "utf8").trim(), B);
+  const snap = buildSnapshot(config, { containers: [], improving: false, draining: null, previews: [] });
+  assert.equal(snap.runner.updateCheck?.result, "ausstehend", "Ergebnis erscheint im Schnappschuss");
 });

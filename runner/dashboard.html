@@ -62,6 +62,10 @@
   .empty { color: var(--muted); font-style: italic; }
   .warnbox { border: 1px solid var(--warn); background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin-top: 10px; }
   .error { color: var(--bad); }
+  .action { margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .action button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: transparent; color: var(--text); border-radius: 6px; cursor: pointer; }
+  .action button:disabled { opacity: .5; cursor: default; }
+  .action span { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -107,6 +111,7 @@
     <section>
       <h2>System</h2>
       <div id="system"></div>
+      <div class="action"><button id="update-btn" type="button">Jetzt nach Updates suchen</button><span id="update-result"></span></div>
     </section>
   </div>
 </main>
@@ -130,7 +135,7 @@ const RESULT = {
   unresolved: ["Abnahme nicht bestanden", "b-bad"], failed: ["Fehlgeschlagen", "b-bad"],
 };
 
-let data = null, range = "tage7";
+let data = null, range = "tage7", checking = false;
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -241,8 +246,45 @@ function renderSystem(d) {
     ...r.tokenWarnings.map((w) => el("div", { class: "warnbox" }, w)));
 }
 
+// Ergebnis der letzten Update-Prüfung als Satz. Die Regeln sind dieselben wie beim automatischen Update.
+function updateText(u) {
+  if (!u) return "Noch nicht geprüft.";
+  const when = `Geprüft ${ago(u.at)}`;
+  if (u.result === "aktuell") return `${when}: aktuell (${u.local ?? "?"}).`;
+  if (u.result === "ausstehend") return `${when}: Update auf ${u.to}${u.pr ? ` (PR #${u.pr})` : ""} ausstehend. Laufende Phasen enden zuerst.`;
+  if (u.result === "übersprungen") return `${when}: ${u.remote ?? "neuer Stand"} nicht übernommen: ${u.reason}.`;
+  return `${when}: Fehler: ${u.reason}`;
+}
+
+function renderUpdate(d) {
+  const btn = document.getElementById("update-btn");
+  const on = !!d.runner.autoUpdateMinutes;
+  btn.disabled = checking || !on;
+  btn.textContent = checking ? "Prüft …" : "Jetzt nach Updates suchen";
+  btn.title = on ? "" : "Selbst-Update ist aus (Config autoUpdate fehlt).";
+  fill("update-result", on ? updateText(d.runner.updateCheck) : "Selbst-Update ist aus.");
+}
+
+async function checkUpdate() {
+  checking = true; if (data) renderUpdate(data);
+  try {
+    // Der eigene Header ist der Schutz gegen Aufrufe von fremden Seiten. Der Runner lehnt POSTs ohne ihn ab.
+    const res = await fetch("api/update-check", { method: "POST", headers: { "X-Factory-Action": "1" }, cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+    if (data) data.runner.updateCheck = body;
+    await load();
+  } catch (e) {
+    if (data) data.runner.updateCheck = { at: new Date().toISOString(), result: "fehler", reason: String(e.message || e) };
+  } finally {
+    checking = false; render();
+  }
+}
+document.getElementById("update-btn").addEventListener("click", checkUpdate);
+
 function render() {
   if (!data) return;
+  renderUpdate(data);
   renderHeader(data); renderJobs(data); renderIssues(data); renderKpis(data); renderRecent(data); renderPreviews(data); renderSystem(data);
 }
 
