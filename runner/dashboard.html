@@ -269,8 +269,9 @@ function renderUpdate(d) {
 async function checkUpdate() {
   checking = true; if (data) renderUpdate(data);
   try {
-    // Der eigene Header ist der Schutz gegen Aufrufe von fremden Seiten. Der Runner lehnt POSTs ohne ihn ab.
-    const res = await fetch("api/update-check", { method: "POST", headers: { "X-Factory-Action": "1" }, cache: "no-store" });
+    // Der eigene Header ist der Schutz gegen Aufrufe von fremden Seiten. Der Runner lehnt Aufrufe ohne ihn ab.
+    // GET statt POST: Safari schickt den Caddy-Login bei einem POST per fetch nicht mit, dann antwortet Caddy mit 401.
+    const res = await fetch("api/update-check", { headers: { "X-Factory-Action": "1" }, cache: "no-store" });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
     if (data) data.runner.updateCheck = body;

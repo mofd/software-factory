@@ -136,7 +136,8 @@ Der Button „Jetzt nach Updates suchen“ unter System startet die Update-Prüf
 - Es gelten dieselben Regeln wie beim Selbst-Update. Der Runner übernimmt nur den verifizierten Merge-Commit eines gemergten PRs.
 - Laufende Phasen enden zuerst. Der Button erzwingt kein Update.
 - Das Dashboard zeigt das Ergebnis: aktuell, Update ausstehend (mit PR) oder nicht übernommen (mit Grund).
-- Der Runner nimmt den Aufruf nur per POST mit dem Header `X-Factory-Action` an. Wenn der Browser eine Herkunft (`Origin`) mitschickt, muss sie zum Host passen. So kann eine fremde Seite den Button nicht über deinen angemeldeten Browser auslösen.
+- Der Runner nimmt den Aufruf nur mit dem Header `X-Factory-Action` an. Wenn der Browser `Origin` oder `Sec-Fetch-Site` mitschickt, müssen beide auf die eigene Seite zeigen. So kann eine fremde Seite den Button nicht über deinen angemeldeten Browser auslösen. Abgelehnte Aufrufe stehen als `dashboard:rejected` im Log.
+- Die Seite ruft `GET /api/update-check` auf. Safari schickt den Caddy-Login bei einem POST per fetch nicht mit. Caddy würde dann mit 401 antworten.
 - Wenn `autoUpdate` in der Config fehlt, ist der Button gesperrt.
 
 Die Seite aktualisiert sich alle 10 Sekunden. Der Runner liefert sie nur auf `127.0.0.1:5000` aus. Von außen erreichbar ist sie nur über Caddy mit Passwort. Ohne `preview`-Konfiguration erreichst du sie per SSH-Tunnel: `ssh -L 5000:127.0.0.1:5000 factory`, dann `http://localhost:5000`. Abschalten: `"dashboard": false`.
