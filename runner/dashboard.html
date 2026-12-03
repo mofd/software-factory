@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software Factory</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+    --accent: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --info: #6d28d9;
+    --ok-bg: #dcfce7; --warn-bg: #fef3c7; --bad-bg: #fee2e2; --info-bg: #ede9fe; --neutral-bg: #eef2f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --card: #171b21; --text: #e6e9ef; --muted: #98a2b3; --line: #2a303a;
+      --accent: #60a5fa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --info: #c4b5fd;
+      --ok-bg: #12301f; --warn-bg: #3a2c0c; --bad-bg: #3b1414; --info-bg: #2a2046; --neutral-bg: #222833;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
+  header h1 { font-size: 18px; margin: 0; }
+  header .meta { color: var(--muted); font-size: 13px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  section h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 10px; align-items: baseline; }
+  section h2 small { color: var(--muted); font-weight: normal; }
+  .grid2 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+  .jobs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .scroll { overflow-x: auto; }
+  .nowrap { white-space: nowrap; }
+  .job { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .job .title { font-weight: 600; margin: 4px 0 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--neutral-bg); white-space: nowrap; }
+  .b-ok { background: var(--ok-bg); color: var(--ok); }
+  .b-warn { background: var(--warn-bg); color: var(--warn); }
+  .b-bad { background: var(--bad-bg); color: var(--bad); }
+  .b-info { background: var(--info-bg); color: var(--info); }
+  .bar { height: 6px; background: var(--neutral-bg); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; background: var(--accent); }
+  .bar.late > div { background: var(--warn); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .kpi .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi .l { color: var(--muted); font-size: 12px; }
+  .kpi .s { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tabs button { font: inherit; padding: 2px 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 6px; cursor: pointer; }
+  .tabs button.on { color: var(--text); border-color: var(--accent); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .empty { color: var(--muted); font-style: italic; }
+  .warnbox { border: 1px solid var(--warn); background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin-top: 10px; }
+  .error { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Software Factory</h1>
+    <div class="meta" id="version">–</div>
+  </div>
+  <div class="row">
+    <span id="state" class="badge">lädt …</span>
+    <span class="meta" id="updated"></span>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>Gerade in Arbeit <small id="slots"></small></h2>
+    <div id="jobs" class="jobs"></div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Aufgaben <small>offene Issues mit Label <code>factory</code></small></h2>
+      <div id="issues"></div>
+    </section>
+    <section>
+      <h2>Kennzahlen
+        <span class="tabs"><button data-range="tage7" class="on">7 Tage</button> <button data-range="gesamt">gesamt</button></span>
+      </h2>
+      <div id="kpis" class="kpis"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Letzte Läufe <small>die 25 neuesten</small></h2>
+    <div id="recent"></div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Vorschauen</h2>
+      <div id="previews"></div>
+    </section>
+    <section>
+      <h2>System</h2>
+      <div id="system"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+// Die Seite holt alle 10 Sekunden /api/status. Alle Texte setzt sie über textContent, damit Issue-Titel kein HTML einschleusen.
+
+const STAGE = {
+  neu: ["Neu", ""], new: ["Neu", ""], checking: ["In Prüfung", "b-info"], question: ["Rückfrage", "b-warn"],
+  rejected: ["Abgelehnt", "b-bad"], approved: ["Freigegeben", "b-info"], working: ["In Arbeit", "b-info"],
+  accepting: ["Abnahme", "b-info"], review: ["Review", "b-ok"], done: ["Fertig", "b-ok"], failed: ["Fehlgeschlagen", "b-bad"],
+};
+const STAGE_ORDER = ["working", "accepting", "checking", "approved", "new", "neu", "question", "review", "rejected", "failed", "done"];
+const PHASE = { check: "Prüfung", build: "Bau", accept: "Abnahme" };
+const STEP = { architecture: "Architektur", implementing: "Umsetzung", verifying: "Tests", checking: "Prüfung" };
+const MODE = { new: "neu", answer: "nach Antwort", "change-request": "Änderungswunsch", retry: "neuer Versuch", rework: "Nacharbeit" };
+const RESULT = {
+  approved: ["Freigegeben", "b-ok"], question: ["Rückfrage", "b-warn"], rejected: ["Abgelehnt", "b-bad"],
+  accepting: ["Gebaut", "b-info"], working: ["Zurück an Bau", "b-warn"], review: ["Abnahme bestanden", "b-ok"],
+  unresolved: ["Abnahme nicht bestanden", "b-bad"], failed: ["Fehlgeschlagen", "b-bad"],
+};
+
+let data = null, range = "tage7";
+
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v; else n.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
+  return n;
+}
+const badge = ([text, cls]) => el("span", { class: `badge ${cls || ""}` }, text);
+const link = (url, text) => (url && /^https?:\/\//.test(url) ? el("a", { href: url, target: "_blank", rel: "noopener" }, text) : el("span", {}, text));
+const mins = (sec) => (sec == null ? "–" : sec < 90 ? `${Math.round(sec)} s` : `${(sec / 60).toFixed(1).replace(".", ",")} Min.`);
+const usd = (x) => `${(x ?? 0).toFixed(2).replace(".", ",")} $`;
+const pct = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : "–");
+const ago = (iso) => {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  return s < 60 ? `vor ${Math.round(s)} s` : s < 3600 ? `vor ${Math.round(s / 60)} Min.` : s < 86400 ? `vor ${Math.round(s / 3600)} Std.` : `vor ${Math.round(s / 86400)} Tagen`;
+};
+const time = (iso) => new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const ref = (repo, nr) => `${repo.split("/")[1] ?? repo} #${nr}`;
+const fill = (id, ...nodes) => document.getElementById(id).replaceChildren(...nodes);
+const empty = (text) => el("div", { class: "empty" }, text);
+
+function renderHeader(d) {
+  const v = d.version;
+  fill("version", v ? `${v.branch} · ${v.commit} · ${v.subject}` : "Version unbekannt");
+  const r = d.runner;
+  let state = ["läuft", "b-ok"];
+  if (r.draining === "shutdown") state = ["fährt herunter: keine neuen Phasen", "b-warn"];
+  else if (r.draining === "update") state = [`Update auf ${r.updatePending ?? "neuen Stand"}: keine neuen Phasen`, "b-warn"];
+  else if (r.updatePending) state = [`Update ${r.updatePending} ausstehend`, "b-info"];
+  const st = document.getElementById("state");
+  st.className = `badge ${state[1]}`; st.textContent = state[0];
+  fill("updated", `Stand ${ago(d.updatedAt)}`);
+}
+
+function renderJobs(d) {
+  const used = d.jobs.length + (d.improving ? 1 : 0);
+  fill("slots", `${used} von ${d.runner.maxParallel} Plätzen belegt`);
+  const cards = d.jobs.map((j) => {
+    const sec = (Date.now() - Date.parse(j.startedAt)) / 1000;
+    const share = Math.min(1, sec / (d.runner.jobTimeoutMinutes * 60));
+    const step = j.phase === "build" && j.step ? STEP[j.step] ?? j.step : null; // Schritte gibt es nur im Bau
+    return el("div", { class: "job" },
+      el("div", { class: "row" }, badge([PHASE[j.phase] ?? j.phase, "b-info"]), step && badge([step, ""]), el("span", { class: "muted" }, MODE[j.mode] ?? j.mode)),
+      el("div", { class: "title" }, link(j.url, `${ref(j.repo, j.issue)}${j.title ? ": " + j.title : ""}`)),
+      el("div", { class: "muted" }, `Modell ${j.model ?? "–"} · läuft seit ${mins(sec)} · Zeitlimit ${d.runner.jobTimeoutMinutes} Min.`),
+      el("div", { class: `bar ${share > 0.75 ? "late" : ""}` }, el("div", { style: `width:${(share * 100).toFixed(1)}%` })));
+  });
+  if (d.improving) cards.push(el("div", { class: "job" }, el("div", { class: "row" }, badge(["Verbesserungs-Lauf", "b-info"])), el("div", { class: "title" }, "Die Factory wertet ihre Läufe aus.")));
+  fill("jobs", ...(cards.length ? cards : [empty(d.runner.draining ? "Nichts läuft. Die Factory startet gerade keine neuen Phasen." : "Nichts läuft. Die Factory wartet auf neue Issues.")]));
+}
+
+function renderIssues(d) {
+  if (!d.issues.length) return fill("issues", empty("Keine offenen Aufgaben."));
+  const rows = [...d.issues]
+    .sort((a, b) => STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage) || a.number - b.number)
+    .map((i) => el("tr", {}, el("td", {}, badge(STAGE[i.stage] ?? [i.stage, ""])), el("td", { class: "nowrap" }, link(i.url, ref(i.repo, i.number))), el("td", {}, i.title)));
+  fill("issues", el("div", { class: "scroll" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Status"), el("th", {}, "Issue"), el("th", {}, "Titel"))), el("tbody", {}, rows))));
+}
+
+function renderKpis(d) {
+  const s = d.stats[range];
+  const kpi = (v, l, sub) => el("div", { class: "kpi" }, el("div", { class: "v" }, v), el("div", { class: "l" }, l), sub && el("div", { class: "s" }, sub));
+  fill("kpis",
+    kpi(s.laeufe, "Läufe"),
+    kpi(s.aufgabenBisReview, "Aufgaben bis Review"),
+    kpi(mins(s.laufzeitProAufgabeMedianSek), "Laufzeit pro Aufgabe", `Median · Schnitt ${mins(s.laufzeitProAufgabeSchnittSek)}`),
+    kpi(pct(s.pruefung.freigegeben, s.pruefung.laeufe), "Prüfung freigegeben", `${s.pruefung.rueckfrage} ${s.pruefung.rueckfrage === 1 ? "Rückfrage" : "Rückfragen"} · ${s.pruefung.abgelehnt} abgelehnt`),
+    kpi(pct(s.abnahme.beimErstenMalBestanden, s.abnahme.mitAbnahme), "Abnahme beim 1. Mal", `${s.abnahme.beimErstenMalBestanden} von ${s.abnahme.mitAbnahme}`),
+    kpi(mins(s.entwicklung.schnittSek), "Bau im Schnitt", `${Math.round(s.entwicklung.schnittSchritte)} Schritte · ${s.entwicklung.rueckgabenAusAbnahme} ${s.entwicklung.rueckgabenAusAbnahme === 1 ? "Nacharbeit" : "Nacharbeiten"}`),
+    kpi(s.fehlgeschlagen, "Fehlgeschlagen"),
+    kpi(usd(s.kostenGegenwertUsd), "Kosten-Gegenwert", "API-Preis, läuft über dein Abo"));
+}
+
+function renderRecent(d) {
+  if (!d.recent.length) return fill("recent", empty("Noch keine Läufe."));
+  const rows = d.recent.map((r) => el("tr", {},
+    el("td", { class: "nowrap" }, time(r.t)), el("td", { class: "nowrap" }, ref(r.repo, r.issue)), el("td", {}, PHASE[r.phase] ?? r.phase),
+    el("td", {}, badge(RESULT[r.status] ?? [r.status, ""])), el("td", { class: "muted" }, MODE[r.mode] ?? r.mode ?? ""),
+    el("td", {}, r.model ?? "–"), el("td", { class: "num" }, mins(r.seconds)), el("td", { class: "num" }, r.costUsd == null ? "–" : usd(r.costUsd))));
+  fill("recent", el("div", { class: "scroll" }, el("table", {},
+    el("thead", {}, el("tr", {}, ...["Zeit", "Issue", "Phase", "Ergebnis", "Modus", "Modell"].map((h) => el("th", {}, h)), el("th", { class: "num" }, "Dauer"), el("th", { class: "num" }, "Kosten"))),
+    el("tbody", {}, rows))));
+}
+
+function renderPreviews(d) {
+  if (!d.previews.length) return fill("previews", empty("Keine Vorschau aktiv. Sie startet, sobald ein PR im Review ist."));
+  fill("previews", el("table", {}, el("tbody", {}, d.previews.map((p) =>
+    el("tr", {}, el("td", {}, ref(p.repo, p.issue)), el("td", {}, link(p.link, p.link)), el("td", {}, badge(p.running ? ["läuft", "b-ok"] : ["gestoppt", "b-bad"])))))));
+}
+
+function renderSystem(d) {
+  const r = d.runner;
+  const models = ["check", "build", "accept", "improve"].map((p) => `${{ check: "Prüfung", build: "Bau", accept: "Abnahme", improve: "Verbesserung" }[p]}: ${r.models?.[p] ?? r.model}`).join(" · ");
+  const items = [
+    ["Workflow", r.workflow],
+    ["Modelle", models],
+    ["Plätze", `${r.maxParallel} gleichzeitig`],
+    ["Zeitlimit", `${r.jobTimeoutMinutes} Min. pro Lauf`],
+    ["Abfrage", `alle ${r.pollSeconds} s`],
+    ["Selbst-Update", r.autoUpdateMinutes ? `an, alle ${r.autoUpdateMinutes} Min. (nur gemergte PRs)` : "aus"],
+    ["GitHub-Zugang", `Jobs: ${r.jobToken} · Verbesserung: ${r.improveToken}`],
+    ["Runner läuft", `seit ${time(r.startedAt)}`],
+  ];
+  fill("system", el("dl", {}, items.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])),
+    ...r.tokenWarnings.map((w) => el("div", { class: "warnbox" }, w)));
+}
+
+function render() {
+  if (!data) return;
+  renderHeader(data); renderJobs(data); renderIssues(data); renderKpis(data); renderRecent(data); renderPreviews(data); renderSystem(data);
+}
+
+async function load() {
+  try {
+    const res = await fetch("api/status", { cache: "no-store" });
+    const d = await res.json();
+    if (!d.updatedAt) { fill("updated", "Der Runner sammelt gerade die ersten Daten …"); return; }
+    data = d; render();
+  } catch (e) {
+    const st = document.getElementById("state");
+    st.className = "badge b-bad"; st.textContent = "Runner nicht erreichbar";
+  }
+}
+
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  range = b.dataset.range;
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  render();
+}));
+load();
+setInterval(load, 10000);
+setInterval(render, 1000); // Laufzeiten und "Stand vor …" zählen zwischen den Abfragen weiter
+</script>
+</body>
+</html>

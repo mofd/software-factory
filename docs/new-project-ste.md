@@ -254,6 +254,8 @@ If nothing occurs after two minutes, refer to Part D.
 
 > **NOTE:** The tickets (sub-issues) do not have the label `factory`. The factory makes them together with their specification. The merge closes them.
 
+The dashboard shows the status of all projects: `http://192.168.178.167:4000`. You can open it only in the home network. Use the same login as for the preview (refer to C6). The dashboard shows the phases that run now, all open tasks, the last runs and the numbers from `factory-stats`.
+
 ### C6. Examine and merge the pull request
 
 1. Open the link in the comment "Abnahme bestanden, bereit zum Review".

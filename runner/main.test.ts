@@ -412,3 +412,49 @@ test("Token-Prüfung warnt bei fehlendem Projektzugriff und bei Schreibrecht im 
 test("Token-Variablen werden aus Texten entfernt", () => {
   assert.equal(redact("FACTORY_JOB_GH_TOKEN=abc FACTORY_IMPROVE_GH_TOKEN=def"), "FACTORY_JOB_GH_TOKEN=[entfernt] FACTORY_IMPROVE_GH_TOKEN=[entfernt]");
 });
+
+// ---------- Dashboard ----------
+
+import { buildSnapshot, dash } from "./main.ts";
+
+test("Caddy: Dashboard auf Port 4000 mit Passwort, abschaltbar", () => {
+  const on = caddyConfig(cfg({ preview: { host: "1.2.3.4", password: "x" } }), [1], "HASH");
+  assert.match(on, /:4000 \{\n  basic_auth \{\n    factory HASH\n  \}\n  reverse_proxy 127\.0\.0\.1:5000\n\}/);
+  const domain = caddyConfig(cfg({ preview: { host: "1.2.3.4", domain: "f.example.com", password: "x" } }), [], "HASH");
+  assert.ok(domain.includes("f.example.com:4000 {"));
+  const off = caddyConfig(cfg({ preview: { host: "1.2.3.4", password: "x" }, dashboard: false }), [1], "HASH");
+  assert.ok(!off.includes(":4000"));
+});
+
+test("Dashboard-Schnappschuss: laufende Jobs mit Titel und Schritt, Aufgaben, Kennzahlen, keine Zugangsdaten", () => {
+  const config = cfg({ repos: ["mofd/app"], autoUpdate: { everyMinutes: 15 } });
+  dash.issues.set("mofd/app", [
+    { repo: "mofd/app", number: 6, title: "Dunkler Modus", url: "https://github.com/mofd/app/issues/6", stage: "working" },
+    { repo: "mofd/app", number: 9, title: "Export", url: "https://github.com/mofd/app/issues/9", stage: "review" },
+  ]);
+  dash.issues.set("mofd/alt", [{ repo: "mofd/alt", number: 1, title: "nicht mehr angebunden", url: "u", stage: "new" }]);
+  const dir = join(config.dataDir, "jobs", "mofd__app__6");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "status.json"), JSON.stringify({ status: "working", step: "implementing" }));
+  const now = new Date("2026-12-03T12:00:00Z");
+  writeFileSync(join(config.dataDir, "metrics.jsonl"), [
+    { t: "2026-11-01T10:00:00Z", repo: "mofd/app", issue: 2, phase: "check", status: "approved", seconds: 30, turns: 3, costUsd: 0.01 },
+    { t: "2026-12-03T10:00:00Z", repo: "mofd/app", issue: 6, phase: "check", status: "approved", seconds: 40, turns: 4, costUsd: 0.02 },
+  ].map((r) => JSON.stringify(r)).join("\n") + "\nkaputte Zeile\n");
+  process.env.FACTORY_JOB_GH_TOKEN = "geheim-job-token";
+  const snap = buildSnapshot(config, {
+    containers: [{ name: "sf-mofd-app-6", repo: "mofd/app", issue: 6, phase: "build", model: "sonnet", mode: "new", running: true,
+      startedAt: "2026-12-03T11:50:00Z", finishedAt: "", exitCode: 0 }],
+    improving: false, draining: null, previews: [], now,
+  });
+  delete process.env.FACTORY_JOB_GH_TOKEN;
+  assert.deepEqual(snap.jobs.map((j) => [j.issue, j.title, j.phase, j.step, j.model]), [[6, "Dunkler Modus", "build", "implementing", "sonnet"]]);
+  assert.deepEqual(snap.issues.map((i) => i.number), [6, 9], "nur angebundene Repos");
+  assert.equal(snap.stats.gesamt.laeufe, 2);
+  assert.equal(snap.stats.tage7.laeufe, 1);
+  assert.equal(snap.recent[0].issue, 6, "neueste zuerst");
+  assert.equal(snap.runner.autoUpdateMinutes, 15);
+  assert.equal(snap.runner.jobToken, "eigener Token");
+  assert.ok(!JSON.stringify(snap).includes("geheim"), "keine Token-Werte im Schnappschuss");
+  dash.issues.clear();
+});

@@ -259,6 +259,8 @@ Wenn nach zwei Minuten nichts passiert, lies Teil D.
 
 Die Tickets (Sub-Issues) bekommen **kein** Label `factory`. Die Factory setzt sie zusammen mit ihrer Spec um. Der Merge schließt sie.
 
+Den Überblick über alle Projekte zeigt das Dashboard: `http://192.168.178.167:4000`. Es ist nur im Heimnetz erreichbar. Der Login ist derselbe wie bei der Vorschau (siehe C6). Das Dashboard zeigt, welche Phase gerade läuft, alle offenen Aufgaben, die letzten Läufe und die Kennzahlen aus `factory-stats`.
+
 ### C6. PR prüfen und mergen
 
 1. Öffne den Link aus dem Kommentar „Abnahme bestanden, bereit zum Review“.

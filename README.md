@@ -116,6 +116,21 @@ factory-stats --tage 7   # letzte Woche
 
 Weil jede Aufgabe denselben Ablauf durchläuft, siehst du so, ob eine Änderung am Playbook, an den Skills oder am Modell etwas bringt: Laufzeit pro Aufgabe, Anteil Rückfragen, wie oft die Abnahme beim ersten Mal besteht.
 
+## Dashboard
+
+Die Factory zeigt ihren Zustand im Browser: `http://<preview.host>:4000`, Login `factory` mit dem Passwort aus `preview.password`. Mit `preview.domain` läuft es über HTTPS.
+
+| Bereich | Inhalt |
+|---|---|
+| Gerade in Arbeit | laufende Phasen mit Issue, Phase, Schritt (Architektur, Umsetzung, Tests), Modell, Laufzeit und Zeitlimit; belegte Plätze |
+| Aufgaben | offene Issues mit Label `factory` und ihrem Status |
+| Kennzahlen | dieselben Zahlen wie `factory-stats`, für 7 Tage oder gesamt |
+| Letzte Läufe | die 25 neuesten Läufe mit Ergebnis, Dauer, Modell und Kosten |
+| Vorschauen | Links auf die laufenden Vorschauen |
+| System | Version, Workflow, Modelle, Selbst-Update, GitHub-Zugang, Token-Warnungen; Hinweis beim Auslaufen (Shutdown, Update) |
+
+Die Seite aktualisiert sich alle 10 Sekunden. Der Runner liefert sie nur auf `127.0.0.1:5000` aus. Von außen erreichbar ist sie nur über Caddy mit Passwort. Ohne `preview`-Konfiguration erreichst du sie per SSH-Tunnel: `ssh -L 5000:127.0.0.1:5000 factory`, dann `http://localhost:5000`. Abschalten: `"dashboard": false`.
+
 ## Sicher herunterfahren
 
 ```bash

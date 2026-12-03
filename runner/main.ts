@@ -8,6 +8,7 @@ import {
   rmSync, statSync, writeFileSync, writeSync, chownSync,
 } from "node:fs";
 import { join } from "node:path";
+import { readRuns, summarize, type Run, type Summary } from "./stats.ts";
 
 export type Config = {
   repos: string[];
@@ -35,6 +36,8 @@ export type Config = {
   preview?: { host: string; domain?: string; password: string; max?: number; memory?: string };
   /** Neue Factory-Versionen von origin/<aktueller Branch> selbst übernehmen, nur gemergte PRs. Standard: aus */
   autoUpdate?: { everyMinutes: number };
+  /** Web-Dashboard. Mit preview über Caddy auf Port 4000 (gleiches Passwort), sonst nur lokal auf 127.0.0.1:5000. false = aus */
+  dashboard?: false | Record<string, never>;
 };
 
 type Comment = { author: { login: string } | null; body: string; createdAt: string };
@@ -602,6 +605,8 @@ async function finish(cfg: Config, c: Container, reason?: string) {
 const CADDYFILE = "/etc/software-factory/Caddyfile";
 const PREVIEW_PORT = (slot: number) => 4000 + slot; // von außen erreichbar (mit Passwort)
 const INTERNAL_PORT = (slot: number) => 5000 + slot; // nur lokal, dahinter läuft die App
+const DASHBOARD_PORT = PREVIEW_PORT(0); // Slot 0 ist für das Dashboard reserviert, Vorschauen beginnen bei 1
+const DASHBOARD_INTERNAL_PORT = INTERNAL_PORT(0);
 let caddyHash: string | null = null;
 let caddyFresh = false; // Caddy einmal pro Runner-Start neu aufsetzen (Konfiguration kann sich geändert haben)
 const previewNoticePosted = new Set<string>();
@@ -628,6 +633,9 @@ export function caddyConfig(cfg: Config, slots: number[], hash: string): string 
   const global = domain ? `{\n  admin localhost:2019\n}` : `{\n  auto_https off\n  admin localhost:2019\n}`;
   const blocks = slots.map((slot) =>
     `${domain ? `${domain}:${PREVIEW_PORT(slot)}` : `:${PREVIEW_PORT(slot)}`} {\n  basic_auth {\n    factory ${hash}\n  }\n  reverse_proxy 127.0.0.1:${INTERNAL_PORT(slot)}\n}`);
+  if (cfg.dashboard !== false) {
+    blocks.unshift(`${domain ? `${domain}:${DASHBOARD_PORT}` : `:${DASHBOARD_PORT}`} {\n  basic_auth {\n    factory ${hash}\n  }\n  reverse_proxy 127.0.0.1:${DASHBOARD_INTERNAL_PORT}\n}`);
+  }
   if (domain) blocks.unshift(`${domain} {\n  respond "Software Factory: Vorschauen laufen auf eigenen Ports." 200\n}`);
   return `${global}\n\n${blocks.join("\n\n")}\n`;
 }
@@ -768,6 +776,105 @@ async function maybeImprove(cfg: Config, freeSlots: number) {
   log("improve:started", { repo: cfg.factoryRepo });
 }
 
+// ---------- Dashboard ----------
+// Der Runner hält nach jeder Abfragerunde einen Schnappschuss bereit und liefert ihn mit einer kleinen Seite aus.
+// Er lauscht nur auf 127.0.0.1. Von außen erreichbar ist das Dashboard nur über Caddy mit Passwort.
+// Der Schnappschuss enthält keine Zugangsdaten, nur Repos, Issue-Titel, Status und Kennzahlen.
+
+type DashIssue = { repo: string; number: number; title: string; url: string; stage: string };
+export type DashboardSnapshot = {
+  updatedAt: string;
+  version: { commit: string; subject: string; date: string; branch: string } | null;
+  runner: {
+    startedAt: string; draining: string | null; updatePending: string | null; autoUpdateMinutes: number | null;
+    maxParallel: number; workflow: string; model: string; models: Config["models"]; pollSeconds: number; jobTimeoutMinutes: number;
+    jobToken: string; improveToken: string; tokenWarnings: string[];
+  };
+  jobs: { repo: string; issue: number; title: string | null; url: string | null; phase: Phase; mode: string; model: string | null; startedAt: string; step: string | null; reported: string | null }[];
+  improving: boolean;
+  issues: DashIssue[];
+  previews: { repo: string; issue: number; link: string; running: boolean }[];
+  recent: Run[];
+  stats: { tage7: Summary; gesamt: Summary };
+};
+
+const dash = {
+  issues: new Map<string, DashIssue[]>(),
+  tokenWarnings: [] as string[],
+  startedAt: new Date().toISOString(),
+  version: null as DashboardSnapshot["version"],
+  snapshot: null as DashboardSnapshot | null,
+};
+
+export function buildSnapshot(cfg: Config, parts: {
+  containers: Container[]; improving: boolean; draining: string | null; previews: DashboardSnapshot["previews"]; now?: Date;
+}): DashboardSnapshot {
+  const now = parts.now ?? new Date();
+  const issues = cfg.repos.flatMap((r) => dash.issues.get(r) ?? []);
+  const runs = readRuns(join(cfg.dataDir, "metrics.jsonl"));
+  const pendingFile = join(cfg.dataDir, "update-pending");
+  return {
+    updatedAt: now.toISOString(),
+    version: dash.version,
+    runner: {
+      startedAt: dash.startedAt, draining: parts.draining,
+      updatePending: existsSync(pendingFile) ? readFileSync(pendingFile, "utf8").trim().slice(0, 7) : null,
+      autoUpdateMinutes: cfg.autoUpdate?.everyMinutes ?? null,
+      maxParallel: cfg.maxParallel, workflow: cfg.workflow, model: cfg.model, models: cfg.models,
+      pollSeconds: cfg.pollSeconds, jobTimeoutMinutes: cfg.jobTimeoutMinutes,
+      jobToken: tokenSource("job"), improveToken: tokenSource("improve"), tokenWarnings: dash.tokenWarnings,
+    },
+    jobs: parts.containers.map((c) => {
+      const issue = issues.find((i) => i.repo === c.repo && i.number === c.issue);
+      const status = readJobJson(join(jobDir(cfg, c.repo, c.issue), "status.json")) ?? {};
+      return {
+        repo: c.repo, issue: c.issue, title: issue?.title ?? null, url: issue?.url ?? null, phase: c.phase, mode: c.mode,
+        model: c.model ?? null, startedAt: c.startedAt,
+        step: typeof status.step === "string" ? status.step : null, reported: typeof status.status === "string" ? status.status : null,
+      };
+    }),
+    improving: parts.improving,
+    issues,
+    previews: parts.previews,
+    recent: runs.slice(-25).reverse(),
+    stats: { tage7: summarize(runs.filter((r) => now.getTime() - Date.parse(r.t) <= 7 * 86400000)), gesamt: summarize(runs) },
+  };
+}
+
+async function updateDashboard(cfg: Config, containers: Container[], improving: boolean, draining: string | null) {
+  if (cfg.dashboard === false) return;
+  try {
+    const previews = cfg.preview
+      ? (await listPreviews()).map((p) => ({ repo: p.repo, issue: p.issue, link: previewLink(cfg, p.slot), running: p.running }))
+      : [];
+    dash.snapshot = buildSnapshot(cfg, { containers, improving, draining, previews });
+  } catch (e) { log("dashboard:error", { error: String(e) }); }
+}
+
+async function startDashboard(cfg: Config) {
+  if (cfg.dashboard === false) return;
+  dash.version = await run(["git", "-C", FACTORY_DIR, "log", "-1", "--format=%h%x09%s%x09%cI"]).then(async (out) => {
+    const [commit, subject, date] = out.trim().split("\t");
+    const branch = (await run(["git", "-C", FACTORY_DIR, "rev-parse", "--abbrev-ref", "HEAD"])).trim();
+    return { commit, subject, date, branch };
+  }).catch(() => null);
+  const page = join(FACTORY_DIR, "runner", "dashboard.html");
+  Bun.serve({
+    hostname: "127.0.0.1", port: DASHBOARD_INTERNAL_PORT,
+    fetch(req: Request) {
+      const path = new URL(req.url).pathname;
+      if (path === "/api/status") {
+        return new Response(JSON.stringify(dash.snapshot ?? { updatedAt: null }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+      }
+      if (path === "/" || path === "/index.html") {
+        return new Response(readFileSync(page), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      }
+      return new Response("Nicht gefunden", { status: 404 });
+    },
+  });
+  log("dashboard:started", { local: `http://127.0.0.1:${DASHBOARD_INTERNAL_PORT}`, public: cfg.preview ? previewLink(cfg, 0) : "nur lokal (kein preview konfiguriert)" });
+}
+
 // ---------- Hauptschleife ----------
 
 /** Ein Lauf ging verloren (z. B. Server-Neustart): einmal automatisch neu starten, danach entscheidet der Mensch. */
@@ -787,6 +894,7 @@ async function tickRepo(cfg: Config, repo: string, containers: Container[], slot
     // Sub-Issues (z. B. Tickets aus /to-tickets) sind Teil ihrer Spec und keine eigenen Aufgaben
     .filter((i) => !i.parent);
   issues.sort((a, b) => a.number - b.number); // älteste zuerst
+  dash.issues.set(repo, issues.map((i) => ({ repo, number: i.number, title: i.title, url: i.url, stage: stageOf(i) ?? "neu" })));
   const openNumbers = new Set(issues.map((i) => i.number));
 
   // Label entfernt oder Issue geschlossen → laufenden Job stoppen und als beendet erfassen
@@ -982,6 +1090,7 @@ async function tick(cfg: Config) {
   if (reason) {
     if (!draining) log("runner:draining", { reason, running: containers.map((c) => `${c.repo}#${c.issue}/${c.phase}`), improving });
     draining = true;
+    await updateDashboard(cfg, containers, improving, reason);
     return;
   }
   if (draining) log("runner:resumed", {});
@@ -995,6 +1104,7 @@ async function tick(cfg: Config) {
   }
 
   await maybeImprove(cfg, slots.free).catch((e) => log("improve:error", { error: String(e) }));
+  await updateDashboard(cfg, (await listContainers()).filter((c) => c.running), await improveRunning(cfg), null);
 }
 
 async function main() {
@@ -1016,6 +1126,7 @@ async function main() {
     containerUid: CONTAINER_UID, repos: cfg.repos, maxParallel: cfg.maxParallel, model: cfg.model, workflow: cfg.workflow,
     jobToken: tokenSource("job"), improveToken: tokenSource("improve"),
   });
+  await startDashboard(cfg).catch((e) => log("dashboard:error", { error: String(e) }));
   let tokensCheckedFor = "";
   while (true) {
     try {
@@ -1023,7 +1134,8 @@ async function main() {
       const key = JSON.stringify([cfg.repos, cfg.factoryRepo]);
       if (key !== tokensCheckedFor) {
         tokensCheckedFor = key;
-        for (const warning of await checkTokens(cfg)) log("token:warning", { warning });
+        dash.tokenWarnings = await checkTokens(cfg);
+        for (const warning of dash.tokenWarnings) log("token:warning", { warning });
       }
       await tick(cfg);
     } catch (e) {
@@ -1034,6 +1146,6 @@ async function main() {
   }
 }
 
-export { finish, tick }; // für Tests
+export { finish, tick, dash }; // für Tests
 
 if ((import.meta as any).main) main();
