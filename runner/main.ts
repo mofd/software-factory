@@ -861,22 +861,32 @@ const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
 /**
- * Aktionen nimmt der Runner nur per POST mit dem Header X-Factory-Action an. Eine fremde Seite kann diesen Header
+ * Aktionen nimmt der Runner nur mit dem Header X-Factory-Action an. Eine fremde Seite kann diesen Header
  * ohne CORS-Freigabe nicht setzen, also kann sie den angemeldeten Browser nicht für die Aktion benutzen.
- * Schickt der Browser eine Herkunft (Origin), muss sie zum aufgerufenen Host passen.
+ * Schickt der Browser eine Herkunft (Origin) oder Sec-Fetch-Site, müssen beide auf die eigene Seite zeigen.
+ * Die Seite nutzt GET: Safari schickt den Caddy-Login bei einem POST per fetch nicht mit, Caddy antwortet dann 401.
+ * POST bleibt für Aufrufe per curl erlaubt.
  */
-export function actionAllowed(req: Request): boolean {
-  if (req.method !== "POST" || req.headers.get("x-factory-action") !== "1") return false;
+export function actionRejection(req: Request): string | null {
+  if (req.method !== "GET" && req.method !== "POST") return "Methode";
+  if (req.headers.get("x-factory-action") !== "1") return "Header X-Factory-Action fehlt";
+  const site = req.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return `Sec-Fetch-Site ${site}`;
   const origin = req.headers.get("origin");
-  if (!origin) return true;
-  try { return new URL(origin).host === req.headers.get("host"); } catch { return false; }
+  if (!origin) return null;
+  try { return new URL(origin).host === req.headers.get("host") ? null : "fremde Origin"; } catch { return "ungültige Origin"; }
 }
+export const actionAllowed = (req: Request) => actionRejection(req) === null;
 
 export async function handleDashboard(req: Request, cfgNow: Config | null = dashboardCfg): Promise<Response> {
   const path = new URL(req.url).pathname;
   if (path === "/api/status" && req.method === "GET") return jsonResponse(dash.snapshot ?? { updatedAt: null });
   if (path === "/api/update-check") {
-    if (!actionAllowed(req)) return jsonResponse({ error: "Nicht erlaubt" }, 403);
+    const rejected = actionRejection(req);
+    if (rejected) {
+      log("dashboard:rejected", { path, reason: rejected });
+      return jsonResponse({ error: `Nicht erlaubt: ${rejected}` }, 403);
+    }
     const cfg = cfgNow;
     if (!cfg?.autoUpdate) return jsonResponse({ error: "Selbst-Update ist aus (Config autoUpdate fehlt)." }, 409);
     log("update:check-requested", {});

@@ -470,7 +470,12 @@ test("Dashboard-Aktion: nur POST mit eigenem Header und passender Herkunft", () 
   assert.equal(actionAllowed(post()), false, "ohne Header");
   assert.equal(actionAllowed(post({ "x-factory-action": "1", origin: "https://boese.example" })), false, "fremde Seite");
   assert.equal(actionAllowed(post({ "x-factory-action": "1", origin: "null" })), false, "Origin null");
-  assert.equal(actionAllowed(new Request("http://dash.local:4000/api/update-check", { headers: { "x-factory-action": "1" } })), false, "GET");
+  const get = (headers: Record<string, string> = {}) =>
+    new Request("http://dash.local:4000/api/update-check", { headers: { host: "dash.local:4000", ...headers } });
+  assert.equal(actionAllowed(get({ "x-factory-action": "1", "sec-fetch-site": "same-origin" })), true, "GET von der eigenen Seite");
+  assert.equal(actionAllowed(get()), false, "GET ohne Header, zum Beispiel ein <img> auf einer fremden Seite");
+  assert.equal(actionAllowed(get({ "x-factory-action": "1", "sec-fetch-site": "cross-site" })), false, "Sec-Fetch-Site cross-site");
+  assert.equal(actionAllowed(new Request("http://dash.local:4000/api/update-check", { method: "PUT", headers: { "x-factory-action": "1" } })), false, "PUT");
 });
 
 test("Dashboard-Button: Prüfung läuft mit denselben Regeln, abgelehnt ohne Header oder ohne autoUpdate", async () => {
