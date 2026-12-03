@@ -179,7 +179,7 @@ import { finish } from "./main.ts";
 type Call = { cmd: string[]; stdin: string };
 const calls: Call[] = [];
 let headSha = "abc1234";
-const fake = { graphql: "" as string | null, search: "[]", permissions: {} as Record<string, { push: boolean; pull: boolean }> }; // graphql: null = Aufruf schlägt fehl
+const fake = { graphql: "" as string | null, search: "[]", push: {} as Record<string, string> }; // graphql: null = Aufruf schlägt fehl
 (globalThis as any).Bun = {
   spawn(cmd: string[], opts: any) {
     const call: Call = { cmd, stdin: "" };
@@ -193,9 +193,14 @@ const fake = { graphql: "" as string | null, search: "[]", permissions: {} as Re
     if (cmd[0] === "gh" && cmd[1] === "api" && String(cmd[2]).includes("/git/ref/heads/")) out = headSha + "\n";
     if (cmd[0] === "gh" && cmd[1] === "pr" && cmd[2] === "diff") out = "src/app/page.tsx\n";
     if (cmd[0] === "gh" && cmd[1] === "auth" && cmd[2] === "token") out = "runner-login-token\n";
-    if (cmd[0] === "gh" && cmd[1] === "api" && /^repos\/[^/]+\/[^/]+$/.test(String(cmd[2])) && cmd[4] === ".permissions // {}") {
-      const p = fake.permissions[`${opts.env?.GH_TOKEN}@${String(cmd[2]).slice(6)}`];
-      if (p) out = JSON.stringify(p); else { err = "HTTP 404: Not Found"; code = 1; }
+    if (cmd[0] === "curl") { // Push-Probe: Antwort hängt vom Token aus der curl-Konfiguration (stdin) ab
+      const text = (async () => {
+        const token = (opts.stdin instanceof Blob ? await opts.stdin.text() : "").match(/x-access-token:([^"]*)/)?.[1];
+        const repo = String(cmd.at(-1)).match(/github\.com\/(.+)\.git\//)?.[1];
+        return fake.push[`${token}@${repo}`] ?? "403";
+      })();
+      return { stdout: new ReadableStream({ async start(c) { c.enqueue(new TextEncoder().encode(await text)); c.close(); } }),
+        stderr: new Blob([""]).stream(), kill() {}, exited: Promise.resolve(0) };
     }
     return {
       stdout: new Blob([out]).stream(), stderr: new Blob([err]).stream(), kill() {},
@@ -389,20 +394,18 @@ test("Container bekommen den eigenen Token, sonst den Login des Runners", async 
 test("Token-Prüfung warnt bei fehlendem Projektzugriff und bei Schreibrecht im Factory-Repo", async () => {
   const config = cfg({ repos: ["mofd/app", "mofd/neu"], factoryRepo: "mofd/software-factory" });
   process.env.FACTORY_JOB_GH_TOKEN = "job"; process.env.FACTORY_IMPROVE_GH_TOKEN = "imp";
-  fake.permissions = {
-    "job@mofd/app": { push: true, pull: true },
-    "job@mofd/software-factory": { push: false, pull: true },
-    "imp@mofd/software-factory": { push: true, pull: true },
-  };
+  fake.push = { "job@mofd/app": "200", "job@mofd/software-factory": "403", "imp@mofd/software-factory": "200" };
   assert.deepEqual((await checkTokens(config)).map((w) => w.split(" ").slice(0, 6).join(" ")),
     ["FACTORY_JOB_GH_TOKEN darf in mofd/neu nicht schreiben."]);
-  fake.permissions["job@mofd/software-factory"] = { push: true, pull: true };
-  fake.permissions["imp@mofd/software-factory"] = { push: false, pull: true };
+  fake.push = { "job@mofd/app": "401", "job@mofd/neu": "200", "job@mofd/software-factory": "200", "imp@mofd/software-factory": "403" };
   const w = await checkTokens(config);
+  assert.ok(w.some((x) => x.includes("ungültig oder abgelaufen (Prüfung an mofd/app)")));
   assert.ok(w.some((x) => x.includes("Factory-Repo mofd/software-factory schreiben. Das soll er nicht")));
   assert.ok(w.some((x) => x.startsWith("FACTORY_IMPROVE_GH_TOKEN darf im Factory-Repo")));
+  const probe = calls.find((x) => x.cmd[0] === "curl")!.cmd;
+  assert.ok(!probe.some((a) => /job|imp/.test(a.replace(/github\.com.*/, ""))), "Token nicht auf der Kommandozeile");
   assert.ok(!w.some((x) => /job|imp(?!rove)/.test(x.replace(/FACTORY_\w+/g, ""))), "keine Token-Werte in Warnungen");
-  delete process.env.FACTORY_JOB_GH_TOKEN; delete process.env.FACTORY_IMPROVE_GH_TOKEN; fake.permissions = {};
+  delete process.env.FACTORY_JOB_GH_TOKEN; delete process.env.FACTORY_IMPROVE_GH_TOKEN; fake.push = {};
   assert.deepEqual(await checkTokens(config), [], "ohne eigene Tokens nichts zu prüfen");
 });
 

@@ -193,17 +193,23 @@ export async function tokenFor(kind: TokenKind): Promise<string> {
 /** Prüft beim Start und bei geänderten Repos, ob die eigenen Tokens zu ihrer Aufgabe passen. Gibt Warnungen zurück. */
 export async function checkTokens(cfg: Config): Promise<string[]> {
   const warnings: string[] = [];
-  const access = async (token: string, repo: string): Promise<{ push: boolean; pull: boolean } | null> => {
+  // Schreibrecht genau dieses Tokens: GitHub beantwortet die Push-Anfrage (ohne etwas zu pushen) mit 200,
+  // ohne Schreibrecht mit 403, bei ungültigem Token mit 401. Das Feld permissions der REST-API taugt dafür nicht:
+  // bei öffentlichen Repos zeigt es die Rolle des Nutzers, nicht die Rechte des Tokens.
+  const access = async (token: string, repo: string): Promise<{ push: boolean } | null> => {
     try {
-      const p = JSON.parse(await run(["gh", "api", `repos/${repo}`, "--jq", ".permissions // {}"], { env: { GH_TOKEN: token } }));
-      return { push: p.push === true, pull: p.pull === true };
+      const code = (await run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "20", "-K", "-",
+        `https://github.com/${repo}.git/info/refs?service=git-receive-pack`], { input: `user = "x-access-token:${token}"\n` })).trim();
+      if (code === "401") return null;
+      return { push: code === "200" };
     } catch { return null; }
   };
   const job = process.env.FACTORY_JOB_GH_TOKEN?.trim();
   if (job) {
     for (const repo of cfg.repos) {
       const a = await access(job, repo);
-      if (!a?.push) warnings.push(`FACTORY_JOB_GH_TOKEN darf in ${repo} nicht schreiben. Repo im Token freigeben (Contents, Issues, Pull requests: Lesen und Schreiben).`);
+      if (!a) warnings.push(`FACTORY_JOB_GH_TOKEN ist ungültig oder abgelaufen (Prüfung an ${repo}).`);
+      else if (!a.push) warnings.push(`FACTORY_JOB_GH_TOKEN darf in ${repo} nicht schreiben. Repo im Token freigeben (Contents, Issues, Pull requests: Lesen und Schreiben).`);
     }
     if (cfg.factoryRepo && (await access(job, cfg.factoryRepo))?.push) {
       warnings.push(`FACTORY_JOB_GH_TOKEN darf im Factory-Repo ${cfg.factoryRepo} schreiben. Das soll er nicht: Repo aus dem Token entfernen.`);
