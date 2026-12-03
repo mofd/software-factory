@@ -2,7 +2,14 @@
 
 ## Arbeitsweise
 
-- Arbeitsbranch ist `with-multi-model`. Der Factory-Rechner folgt diesem Branch.
+- Hauptbranch ist `with-multi-model`. Der Factory-Rechner folgt diesem Branch.
+- Ein Ruleset auf GitHub erlaubt Änderungen an `with-multi-model` nur per PR. Direkte Pushes und Force-Pushes lehnt GitHub ab.
+- Ablauf für jede Änderung:
+  1. Leg einen eigenen Branch von `with-multi-model` an.
+  2. Committe und pushe den Branch.
+  3. Öffne einen PR gegen `with-multi-model`.
+  4. Der Mensch mergt mit „Merge“ oder „Squash“. Merge selbst nie.
+- Wenn ein PR gemergt ist, übernimmt der Factory-Rechner ihn innerhalb von 15 Minuten selbst (`autoUpdate`). Wenn der PR `setup.sh` ändert, muss auf dem Server zusätzlich einmal `./setup.sh` laufen.
 - Pushe nie nach `AlexPEClub/software-factory`.
 - Runner-Tests: `docker run --rm -v "$PWD:/src:ro" -w /src --entrypoint node software-factory-job:pocock-test --test runner/main.test.ts`
 - Nach jedem abgeschlossenen Arbeitsschritt `spec/PROGRESS.md` pflegen (siehe Abschnitt „Fortschrittspflege“ dort).
