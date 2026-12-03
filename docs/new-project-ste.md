@@ -112,7 +112,26 @@ ssh -t factory "sudo bash -c 'cd /opt/software-factory && ./scripts/add-repo.sh 
 
 You do not have to start the factory again. All projects use the same board "Software Factory".
 
-> **NOTE:** If `secrets.env` on the factory computer has `FACTORY_JOB_GH_TOKEN`, you must also give the new repository to this fine-grained token. Go to github.com → Settings → Developer settings → Fine-grained tokens. Open the token. Add the repository in "Repository access". If you do not do this, the log shows `token:warning` and the agents cannot push. Refer to the README, section "Eigene GitHub-Tokens für die Container".
+### B2a. Give the repository to the job token
+
+The agents push with the fine-grained token `factory-jobs` (`FACTORY_JOB_GH_TOKEN`). The token can only get access to the repositories that you select.
+
+1. Open https://github.com/settings/personal-access-tokens.
+2. Click `factory-jobs`. Then click **Edit**.
+3. In **Repository access**, add the repository `mofd/NAME`.
+4. Click **Update**.
+
+The value of the token does not change. You do not have to change the factory computer.
+
+> **CAUTION:** Do not give the repository `software-factory` to the job token. The token must not have access to the factory.
+
+Optional: Examine the log:
+
+```bash
+ssh factory 'journalctl -u software-factory -n 20 --no-pager -o cat | grep token:warning'
+```
+
+If the command shows no text, the token is correct. If the command shows `darf in mofd/NAME nicht schreiben`, do step 3 again. If `secrets.env` does not have the line `FACTORY_JOB_GH_TOKEN`, you do not have to do this step. For more data, refer to the README, section "Eigene GitHub-Tokens für die Container".
 
 ### B3. Write the briefing
 
@@ -272,7 +291,7 @@ When you start the computer again, the factory starts automatically. It continue
 
 | Problem | Check and repair |
 |---|---|
-| The issue does not get `factory:new`. | Make sure that the issue has the label `factory`. Make sure that you did step B2. Look at the log: `ssh factory 'journalctl -u software-factory -n 30 --no-pager -o cat'` |
+| The issue does not get `factory:new`. | Make sure that the issue has the label `factory`. Make sure that you did step B2. If the agents cannot push, make sure that you did step B2a. Look at the log: `ssh factory 'journalctl -u software-factory -n 30 --no-pager -o cat'` |
 | The log shows `tick:error` with "Modellname". | `/etc/software-factory/config.json` has a model name that is not correct. Use `sonnet`, `opus`, `haiku`, `opusplan`, `default` or `claude-…`. |
 | The log shows `issues:fallback`. | The GitHub API had a short problem. The factory used the search and continued. If this occurs again and again, look at githubstatus.com. |
 | The preview stops again and again (`preview:stopped … abgestürzt`). | `.factory/setup.json` does not have `preview`. Or the command does not start on `$PORT` and `0.0.0.0`. |

@@ -106,7 +106,26 @@ ssh -t factory "sudo bash -c 'cd /opt/software-factory && ./scripts/add-repo.sh 
 
 Ein Neustart der Factory ist nicht nötig. Alle Projekte teilen sich das Board „Software Factory“.
 
-> **Eigener Job-Token:** Steht auf dem Factory-Rechner `FACTORY_JOB_GH_TOKEN` in `secrets.env`, gib das neue Repo zusätzlich in diesem Fine-grained Token frei: github.com → Settings → Developer settings → Fine-grained tokens → Token öffnen → Repository access → Repo hinzufügen. Sonst steht `token:warning` im Log und die Agents können nicht pushen. Siehe README, Abschnitt „Eigene GitHub-Tokens für die Container“.
+### B2a. Repo im Job-Token freigeben
+
+Die Agents pushen mit dem Fine-grained Token `factory-jobs` (`FACTORY_JOB_GH_TOKEN`). Er erreicht nur die Repos, die du freigibst.
+
+1. Öffne https://github.com/settings/personal-access-tokens.
+2. Klick auf `factory-jobs`, dann auf **Edit**.
+3. Füg unter **Repository access** das Repo `mofd/NAME` hinzu.
+4. Klick auf **Update**.
+
+Der Wert des Tokens bleibt gleich. Auf dem Factory-Rechner änderst du nichts.
+
+> **Achtung:** Gib `software-factory` nie im Job-Token frei. Genau das soll der Token verhindern.
+
+Optional prüfen:
+
+```bash
+ssh factory 'journalctl -u software-factory -n 20 --no-pager -o cat | grep token:warning'
+```
+
+Keine Ausgabe heißt: alles in Ordnung. Steht dort `darf in mofd/NAME nicht schreiben`, wiederhole Schritt 3. Ohne Job-Token (keine Zeile `FACTORY_JOB_GH_TOKEN` in `secrets.env`) entfällt dieser Schritt. Mehr dazu: README, Abschnitt „Eigene GitHub-Tokens für die Container“.
 
 ### B3. Briefing schreiben
 
@@ -264,7 +283,7 @@ Nach dem Einschalten startet die Factory von selbst. Issues, die zum Beispiel au
 
 | Problem | Prüfen / Lösung |
 |---|---|
-| Issue bekommt kein `factory:new` | Hat es das Label `factory`? Ist das Repo angebunden (B2)? Log ansehen: `ssh factory 'journalctl -u software-factory -n 30 --no-pager -o cat'` |
+| Issue bekommt kein `factory:new` | Hat es das Label `factory`? Ist das Repo angebunden (B2)? Bei Push-Fehlern: Repo im Job-Token freigegeben (B2a)? Log ansehen: `ssh factory 'journalctl -u software-factory -n 30 --no-pager -o cat'` |
 | Im Log steht `tick:error` mit „Modellname“ | In `/etc/software-factory/config.json` steht ein ungültiger Modellname. Erlaubt sind `sonnet`, `opus`, `haiku`, `opusplan`, `default` oder `claude-…` |
 | Im Log steht `issues:fallback` | GitHubs API war kurz gestört. Die Factory hat die Suche genutzt und arbeitet weiter. Wiederholt es sich, prüf githubstatus.com |
 | Vorschau stürzt immer wieder ab (`preview:stopped … abgestürzt`) | In `.factory/setup.json` fehlt `preview` oder der Befehl startet nicht auf `$PORT` und `0.0.0.0` |
