@@ -5,6 +5,7 @@
 #   factory-shutdown --no-poweroff   auslaufen lassen und Runner stoppen, Rechner bleibt an (Wartung)
 #   factory-shutdown --status        zeigen, worauf gewartet wird
 #   factory-shutdown --cancel        Auslaufen abbrechen, Factory arbeitet normal weiter
+#   factory-shutdown --foreground    wie ohne Option, wartet aber im eigenen Prozess (für systemd-run aus dem Dashboard)
 #
 # Ablauf: Die Datei <dataDir>/drain sagt dem Runner, keine neuen Phasen mehr zu starten. Laufende Phasen
 # wertet er weiter aus (Labels, Kommentare, Zeitlimit) und entfernt danach ihren Container. Sobald kein
@@ -90,14 +91,17 @@ case "${1:-}" in
     systemctl is-active --quiet "$SERVICE" || systemctl start "$SERVICE"
     echo "Auslaufen abgebrochen. Die Factory arbeitet normal weiter."; exit 0 ;;
   --wait) wait_and_stop "${2:-1}" >> "$LOG" 2>&1; exit 0 ;;   # intern
-  ""|--no-poweroff) ;;
-  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  ""|--no-poweroff|--foreground) ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 
 POWEROFF=1; [ "${1:-}" = "--no-poweroff" ] && POWEROFF=0
 if waiter_running; then echo "Läuft bereits (PID $(cat "$PIDFILE")). Stand: factory-shutdown --status"; exit 0; fi
 
 mkdir -p "$DATA_DIR" && touch "$DRAIN"
+# Aus dem Dashboard startet der Runner das Skript per systemd-run als eigene Einheit. Dort darf der Wartende
+# nicht in den Hintergrund gehen: systemd beendet die Einheit samt Kindprozessen, sobald der Hauptprozess endet.
+if [ "${1:-}" = "--foreground" ]; then wait_and_stop 1 >> "$LOG" 2>&1; exit 0; fi
 setsid nohup "$0" --wait "$POWEROFF" >/dev/null 2>&1 < /dev/null &
 echo "Auslaufen gestartet: Die Factory startet keine neuen Phasen mehr."
 echo "Laufende Phasen werden fertig ausgewertet (höchstens etwa $(( TIMEOUT_MIN + 15 )) Minuten),"

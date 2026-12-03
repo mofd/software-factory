@@ -140,6 +140,8 @@ Der Button „Jetzt nach Updates suchen“ unter System startet die Update-Prüf
 - Die Seite ruft `GET /api/update-check` auf. Safari schickt den Caddy-Login bei einem POST per fetch nicht mit. Caddy würde dann mit 401 antworten.
 - Wenn `autoUpdate` in der Config fehlt, ist der Button gesperrt.
 
+Der rote Button **Factory herunterfahren** unter System startet denselben Ablauf wie `factory-shutdown`. Vorher fragt die Seite nach. Laufende Phasen enden zuerst, dann schaltet sich der Rechner aus. Solange er noch wartet, heißt der Button **Herunterfahren abbrechen**. Darunter zeigt das Dashboard die offenen Phasen, die Zeitgrenze und die letzten Zeilen aus `/var/log/factory-shutdown.log`. Antwortet der Runner danach nicht mehr, zeigt die Kopfzeile „Factory heruntergefahren“ statt „Runner nicht erreichbar“. Der Runner startet `scripts/factory-shutdown.sh --foreground` per `systemd-run` als eigene Einheit `factory-shutdown`, weil das Skript den Runner-Dienst stoppt. Es gilt derselbe Schutz wie beim Update-Button.
+
 Die Seite aktualisiert sich alle 10 Sekunden. Der Runner liefert sie nur auf `127.0.0.1:5000` aus. Von außen erreichbar ist sie nur über Caddy mit Passwort. Ohne `preview`-Konfiguration erreichst du sie per SSH-Tunnel: `ssh -L 5000:127.0.0.1:5000 factory`, dann `http://localhost:5000`. Abschalten: `"dashboard": false`.
 
 ## Sicher herunterfahren
@@ -149,6 +151,7 @@ factory-shutdown                 # laufende Phasen fertig auswerten, dann Runner
 factory-shutdown --no-poweroff   # nur auslaufen lassen und Runner stoppen (Wartung)
 factory-shutdown --status        # worauf gewartet wird
 factory-shutdown --cancel        # abbrechen, Factory arbeitet weiter
+factory-shutdown --foreground    # wie ohne Option, wartet im eigenen Prozess (für systemd-run, nutzt das Dashboard)
 ```
 
 Die Factory startet keine neuen Phasen mehr, bringt die laufenden zu Ende und schaltet dann ab (spätestens nach `jobTimeoutMinutes` plus 15 Minuten). Nach dem Hochfahren macht sie bei den Issues dort weiter, wo sie stehen. Das Warten läuft vom Terminal gelöst, ein SSH-Abbruch stört es nicht. Verlauf: `/var/log/factory-shutdown.log`.
