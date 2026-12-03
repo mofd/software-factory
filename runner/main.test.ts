@@ -490,3 +490,61 @@ test("Dashboard-Button: Prüfung läuft mit denselben Regeln, abgelehnt ohne Hea
   const snap = buildSnapshot(config, { containers: [], improving: false, draining: null, previews: [] });
   assert.equal(snap.runner.updateCheck?.result, "ausstehend", "Ergebnis erscheint im Schnappschuss");
 });
+
+// ---------- Anleitungen im Dashboard ----------
+
+import { renderMarkdown, slug } from "./markdown.ts";
+import { GUIDES, guideLink, guidePage } from "./main.ts";
+
+test("Markdown: Überschriften mit GitHub-Ankern, Listen mit Code darin, Tabellen, Zitate", () => {
+  const md = [
+    "# Titel", "", "## B2a. Repo im `Job-Token` freigeben", "",
+    "1. Öffne https://github.com/settings/tokens.", "2. Führ aus:", "   ```bash", "   echo <hallo>", "   ```", "3. Fertig", "",
+    "| A | B |", "|---|---|", "| **fett** | [Link](neues-projekt.md#teil-c) |", "",
+    "> **Achtung:** <script>alert(1)</script>",
+  ].join("\n");
+  const { html, title } = renderMarkdown(md, (h) => `/x/${h}`);
+  assert.equal(title, "Titel");
+  assert.ok(html.includes('<h2 id="b2a-repo-im-job-token-freigeben">'));
+  assert.ok(html.includes('<a href="https://github.com/settings/tokens" target="_blank" rel="noopener">https://github.com/settings/tokens</a>.'), "Punkt gehört nicht zur URL");
+  assert.match(html, /<ol><li><p>Öffne .*<\/li><li><p>Führ aus:<\/p>\n<pre><code>echo &lt;hallo&gt;<\/code><\/pre><\/li><li><p>Fertig<\/p><\/li><\/ol>/s, "Code-Block bleibt im Listenpunkt");
+  assert.ok(html.includes("<td><strong>fett</strong></td>"));
+  assert.ok(html.includes('<a href="/x/neues-projekt.md#teil-c">Link</a>'));
+  assert.ok(html.includes("<blockquote>") && html.includes("&lt;script&gt;") && !html.includes("<script>"), "HTML erscheint als Text");
+  assert.equal(slug("C2. Spec als Issue anlegen mit `/to-spec`"), "c2-spec-als-issue-anlegen-mit-to-spec");
+  assert.equal(slug("4. Rückfrage beantworten"), "4-rückfrage-beantworten");
+});
+
+test("Anleitungen: Links führen auf die Hilfeseite, andere Repo-Dateien auf GitHub", () => {
+  const gh = "https://github.com/mofd/software-factory/blob/with-multi-model/";
+  assert.equal(guideLink("docs/anleitungen.md", "neues-projekt.md#b2a-x", gh), "/anleitungen/neues-projekt#b2a-x");
+  assert.equal(guideLink("docs/neues-projekt.md", "anleitungen.md", gh), "/anleitungen");
+  assert.equal(guideLink("docs/neues-projekt.md", "../README.md", gh), `${gh}README.md`);
+  assert.equal(guideLink("docs/neues-projekt.md", "../README.md", null), null);
+  assert.equal(guideLink("docs/neues-projekt.md", "../../etc/passwd", gh), null);
+});
+
+test("Anleitungen: jeder Link zwischen den Anleitungen trifft eine vorhandene Überschrift", () => {
+  const pages = new Map(GUIDES.map((g) => [g.slug, guidePage(g.slug)!]));
+  for (const [s, html] of pages) assert.ok(html, `Seite ${s} fehlt`);
+  const ids = (html: string) => new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]));
+  for (const [s, html] of pages) {
+    for (const [, href] of html.matchAll(/href="(\/anleitungen[^"]*|#[^"]*)"/g)) {
+      const [path, hash] = href.split("#");
+      const target = path ? (path.replace(/^\/anleitungen\/?/, "") || "anleitungen") : s;
+      assert.ok(pages.has(target), `${s}: Link auf unbekannte Anleitung ${href}`);
+      if (hash) assert.ok(ids(pages.get(target)!).has(decodeURIComponent(hash)), `${s}: Anker fehlt: ${href}`);
+    }
+  }
+  assert.ok(pages.get("anleitungen")!.includes("6. GitHub-Tokens für die Container anlegen"));
+});
+
+test("Anleitungen: Route liefert nur die freigegebenen Dateien", async () => {
+  const get = (p: string) => handleDashboard(new Request(`http://dash.local:4000${p}`));
+  const hub = await get("/anleitungen");
+  assert.equal(hub.status, 200);
+  assert.match(await hub.text(), /<title>Die Software Factory nutzen · Software Factory<\/title>/);
+  assert.equal((await get("/anleitungen/neues-projekt")).status, 200);
+  assert.equal((await get("/anleitungen/..%2F..%2Fetc%2Fpasswd")).status, 404);
+  assert.equal((await get("/anleitungen/README")).status, 404);
+});

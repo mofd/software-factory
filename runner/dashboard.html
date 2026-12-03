@@ -20,7 +20,8 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
   header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
-  header h1 { font-size: 18px; margin: 0; }
+  header h1 { font-size: 18px; margin: 0; display: flex; gap: 14px; align-items: baseline; }
+  header h1 .help { font-size: 13px; font-weight: normal; color: var(--accent); text-decoration: none; border: 1px solid var(--accent); border-radius: 6px; padding: 1px 8px; }
   header .meta { color: var(--muted); font-size: 13px; }
   main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 20px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
@@ -71,7 +72,7 @@
 <body>
 <header>
   <div>
-    <h1>Software Factory</h1>
+    <h1>Software Factory <a class="help" href="anleitungen">Anleitungen</a></h1>
     <div class="meta" id="version">–</div>
   </div>
   <div class="row">
