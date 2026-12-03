@@ -7,8 +7,9 @@ import {
   appendFileSync, closeSync, constants, existsSync, fchownSync, fstatSync, mkdirSync, openSync, readFileSync, readSync,
   rmSync, statSync, writeFileSync, writeSync, chownSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { readRuns, summarize, type Run, type Summary } from "./stats.ts";
+import { renderMarkdown } from "./markdown.ts";
 
 export type Config = {
   repos: string[];
@@ -804,6 +805,7 @@ const dash = {
   tokenWarnings: [] as string[],
   startedAt: new Date().toISOString(),
   version: null as DashboardSnapshot["version"],
+  githubRepo: null as string | null,
   snapshot: null as DashboardSnapshot | null,
 };
 
@@ -882,10 +884,53 @@ export async function handleDashboard(req: Request, cfgNow: Config | null = dash
     if (dash.snapshot) dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, updateCheck: result, updatePending: result.result === "ausstehend" ? result.to ?? null : dash.snapshot.runner.updatePending } };
     return jsonResponse(result);
   }
+  if ((path === "/anleitungen" || path.startsWith("/anleitungen/")) && req.method === "GET") {
+    const page = guidePage(path.slice("/anleitungen".length).replace(/^\//, "") || "anleitungen");
+    return page ? new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } })
+      : new Response("Anleitung nicht gefunden", { status: 404 });
+  }
   if ((path === "/" || path === "/index.html") && req.method === "GET") {
     return new Response(readFileSync(dashboardPage()), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   }
   return new Response("Nicht gefunden", { status: 404 });
+}
+
+// Anleitungen: Der Runner zeigt nur diese Dateien. Die Liste schützt davor, beliebige Dateien vom Server auszuliefern.
+export const GUIDES = [
+  { slug: "anleitungen", file: "docs/anleitungen.md", label: "Übersicht" },
+  { slug: "neues-projekt", file: "docs/neues-projekt.md", label: "Neues Projekt und Aufgaben" },
+  { slug: "pocock-workflow", file: "docs/pocock-workflow.md", label: "Der Pocock-Workflow" },
+  { slug: "new-project-ste", file: "docs/new-project-ste.md", label: "New project (English, STE)" },
+];
+
+/**
+ * Links zwischen den Anleitungen führen auf die Hilfeseite. Links auf andere Dateien im Repo führen auf GitHub,
+ * weil der Runner nur die Anleitungen ausliefert.
+ */
+export function guideLink(fromFile: string, href: string, githubBase: string | null): string | null {
+  const [file, hash] = href.split("#");
+  const target = posix.normalize(posix.join(posix.dirname(fromFile), file));
+  const guide = GUIDES.find((g) => g.file === target);
+  if (guide) return `/anleitungen${guide.slug === "anleitungen" ? "" : `/${guide.slug}`}${hash ? `#${hash}` : ""}`;
+  if (!githubBase || target.startsWith("..")) return null;
+  return `${githubBase}${target}${hash ? `#${hash}` : ""}`;
+}
+
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function guidePage(slug: string): string | null {
+  const guide = GUIDES.find((g) => g.slug === slug);
+  if (!guide) return null;
+  const src = join(FACTORY_DIR, guide.file);
+  if (!existsSync(src)) return null;
+  const v = dash.version;
+  const githubBase = dash.githubRepo && v ? `https://github.com/${dash.githubRepo}/blob/${v.branch}/` : null;
+  const { html, title } = renderMarkdown(readFileSync(src, "utf8"), (href) => guideLink(guide.file, href, githubBase));
+  const nav = `<ul>${GUIDES.filter((g) => existsSync(join(FACTORY_DIR, g.file))).map((g) =>
+    `<li><a href="/anleitungen${g.slug === "anleitungen" ? "" : `/${g.slug}`}"${g === guide ? ' class="on"' : ""}>${escHtml(g.label)}</a>${
+      g === guide ? '<ul class="toc"></ul>' : ""}</li>`).join("")}</ul>`;
+  const fill: Record<string, string> = { title: escHtml(title || guide.label), nav, content: html };
+  return readFileSync(join(FACTORY_DIR, "runner", "anleitungen.html"), "utf8").replace(/\{\{(title|nav|content)\}\}/g, (_, k) => fill[k]);
 }
 
 async function startDashboard(cfg: Config) {
@@ -895,6 +940,7 @@ async function startDashboard(cfg: Config) {
     const branch = (await run(["git", "-C", FACTORY_DIR, "rev-parse", "--abbrev-ref", "HEAD"])).trim();
     return { commit, subject, date, branch };
   }).catch(() => null);
+  dash.githubRepo = await run(["git", "-C", FACTORY_DIR, "remote", "get-url", "origin"]).then(githubRepoOf, () => null);
   Bun.serve({ hostname: "127.0.0.1", port: DASHBOARD_INTERNAL_PORT, fetch: (req) => handleDashboard(req) });
   log("dashboard:started", { local: `http://127.0.0.1:${DASHBOARD_INTERNAL_PORT}`, public: cfg.preview ? previewLink(cfg, 0) : "nur lokal (kein preview konfiguriert)" });
 }
