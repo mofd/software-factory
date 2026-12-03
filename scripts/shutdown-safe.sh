@@ -40,6 +40,7 @@ status() {
   if [ -f "$DRAIN" ]; then echo "Auslaufen aktiv seit $(date -r "$DRAIN" '+%H:%M:%S')."; else echo "Auslaufen nicht aktiv."; fi
   waiter_running && echo "Wartender Prozess läuft (PID $(cat "$PIDFILE")), Log: $LOG"
   echo "Runner: $(systemctl is-active "$SERVICE")"
+  [ -f "$DATA_DIR/update-pending" ] && echo "Selbst-Update ausstehend: $(cut -c1-7 "$DATA_DIR/update-pending") (Log: /var/log/factory-update.log)"
   local left; left=$(jobs_left)
   if [ -n "$left" ]; then echo "Offene Jobs:"; echo "$left" | sed 's/^/  /'; else echo "Offene Jobs: keine"; fi
 }

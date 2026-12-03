@@ -316,3 +316,52 @@ test("Auslauf-Sperre: mit drain-Datei startet tick nichts Neues und fragt keine 
   assert.ok(calls.some((x) => x.cmd[0] === "docker" && x.cmd[1] === "ps"), "laufende Container werden weiter geprüft");
   fake.graphql = "";
 });
+
+// ---------- Selbst-Update ----------
+
+import { updateDecision, maybeUpdate, type UpdateFacts } from "./main.ts";
+
+const A = "a".repeat(40), B = "b".repeat(40);
+const facts = (extra: Partial<UpdateFacts> = {}): UpdateFacts => ({
+  branch: "with-multi-model", local: A, remote: B, failed: "", fastForward: true, verified: true,
+  pulls: [{ number: 15, merged_at: "2026-12-03T10:00:00Z", merge_commit_sha: B, base: { ref: "with-multi-model" } }], ...extra,
+});
+
+test("Selbst-Update übernimmt nur verifizierte Merge-Commits gemergter PRs auf dem eigenen Branch", () => {
+  assert.deepEqual(updateDecision(facts()), { sha: B, pr: 15 });
+  assert.deepEqual(updateDecision(facts({ remote: A })), { skip: "aktuell" });
+  assert.match((updateDecision(facts({ failed: B })) as any).skip, /fehlgeschlagen/);
+  assert.match((updateDecision(facts({ fastForward: false })) as any).skip, /Fast-Forward/);
+  assert.match((updateDecision(facts({ verified: false })) as any).skip, /verifiziert/);
+  // direkter Push: Commit gehört zu keinem PR oder ist nur ein Commit innerhalb eines PRs
+  assert.match((updateDecision(facts({ pulls: [] })) as any).skip, /PR/);
+  assert.match((updateDecision(facts({ pulls: [{ number: 1, merged_at: null, merge_commit_sha: B, base: { ref: "with-multi-model" } }] })) as any).skip, /PR/);
+  assert.match((updateDecision(facts({ pulls: [{ number: 1, merged_at: "x", merge_commit_sha: "c".repeat(40), base: { ref: "with-multi-model" } }] })) as any).skip, /PR/);
+  assert.match((updateDecision(facts({ pulls: [{ number: 1, merged_at: "x", merge_commit_sha: B, base: { ref: "main" } }] })) as any).skip, /PR/);
+});
+
+test("autoUpdate wird beim Laden geprüft und bekommt einen Standard", () => {
+  const path = join(tmp(), "config.json");
+  writeFileSync(path, JSON.stringify({ autoUpdate: {} }));
+  assert.deepEqual(loadConfig(path).autoUpdate, { everyMinutes: 15 });
+  for (const autoUpdate of [null, true, [], { everyMinutes: 1 }, { everyMinutes: "15" }]) {
+    writeFileSync(path, JSON.stringify({ autoUpdate }));
+    assert.throws(() => loadConfig(path), /autoUpdate/);
+  }
+});
+
+test("Ausstehendes Update: wartet, solange etwas läuft, startet dann self-update.sh und lässt den Runner auslaufen", async () => {
+  const { tick } = await import("./main.ts");
+  const config = cfg({ repos: ["a/b"], autoUpdate: { everyMinutes: 15 } });
+  writeFileSync(join(config.dataDir, "update-pending"), B + "\n");
+  calls.length = 0;
+  await maybeUpdate(config, true);
+  assert.ok(!calls.some((x) => x.cmd[0] === "systemd-run"), "nicht starten, solange ein Job läuft");
+  await maybeUpdate(config, false);
+  const start = calls.find((x) => x.cmd[0] === "systemd-run")!.cmd;
+  assert.ok(start.join(" ").endsWith(`scripts/self-update.sh ${B} ${config.dataDir} x`));
+  calls.length = 0;
+  await tick(config);
+  assert.ok(!calls.some((x) => x.cmd[0] === "systemd-run"), "nur einmal starten");
+  assert.ok(!calls.some((x) => x.cmd[0] === "gh"), "keine neuen Phasen während des Updates");
+});

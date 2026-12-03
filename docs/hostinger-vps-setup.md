@@ -269,6 +269,8 @@ factory-shutdown --cancel        # abbrechen
 
 Neue Phasen startet die Factory dann nicht mehr. Nach dem Neustart macht sie dort weiter, wo die Issues stehen.
 
+**Selbst-Update:** Mit `"autoUpdate": { "everyMinutes": 15 }` in der Konfiguration holt sich die Factory gemergte Pull Requests auf ihrem Branch selbst. Laufende Phasen werden vorher fertig. Direkte Pushes übernimmt sie nicht. Details: README, Abschnitt „Selbst-Update“. Log: `/var/log/factory-update.log`.
+
 ## 12. Einstellungen
 
 Die Konfiguration liegt in `/etc/software-factory/config.json`. Die wichtigsten Werte:

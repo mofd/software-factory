@@ -127,6 +127,12 @@ factory-shutdown --cancel        # abbrechen, Factory arbeitet weiter
 
 Die Factory startet keine neuen Phasen mehr, bringt die laufenden zu Ende und schaltet dann ab (spätestens nach `jobTimeoutMinutes` plus 15 Minuten). Nach dem Hochfahren macht sie bei den Issues dort weiter, wo sie stehen. Das Warten läuft vom Terminal gelöst, ein SSH-Abbruch stört es nicht. Verlauf: `/var/log/factory-shutdown.log`.
 
+## Selbst-Update (optional)
+
+Mit `"autoUpdate": { "everyMinutes": 15 }` in `/etc/software-factory/config.json` schaut der Runner alle 15 Minuten, ob es auf dem Branch, den der Server geklont hat, einen neuen Stand gibt. Ist das so, startet er keine neuen Phasen mehr, lässt die laufenden fertig werden und führt dann `scripts/self-update.sh` aus. Das Skript übernimmt den Stand per Fast-Forward, baut das Job-Image, lässt die Runner-Tests laufen und startet die Factory neu. Schlägt ein Schritt fehl, läuft die alte Version weiter, und dieser Stand wird nicht noch einmal versucht. Log: `/var/log/factory-update.log`.
+
+**Übernommen wird nur der Merge-Commit eines gemergten Pull Requests auf genau diesem Branch**, und nur wenn GitHub ihn als verifiziert führt (Merge oder Squash über github.com). Direkte Pushes übernimmt die Factory nie, auch deine eigenen nicht. Für die gilt weiter `factory-rollout`. Der Grund: Der Runner läuft als root, und die Agents arbeiten mit deinem GitHub-Login. Ein Agent, der direkt auf den Branch pusht, darf so nicht zu Code auf dem Server werden. Änderungen an `setup.sh` (neue Befehle, systemd-Dienst) übernimmt das Update nicht. Dafür `./setup.sh` erneut ausführen.
+
 ## Das Ziel-Repo
 
 Die Factory liest `.factory/setup.json` im Ziel-Repo:

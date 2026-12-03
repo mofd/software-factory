@@ -33,6 +33,8 @@ export type Config = {
   improve?: { everyDays?: number };
   /** Vorschau pro PR mit Passwortschutz (Nutzer "factory"). Mit domain über HTTPS, sonst http://<host>:<4000+slot> */
   preview?: { host: string; domain?: string; password: string; max?: number; memory?: string };
+  /** Neue Factory-Versionen von origin/<aktueller Branch> selbst übernehmen, nur gemergte PRs. Standard: aus */
+  autoUpdate?: { everyMinutes: number };
 };
 
 type Comment = { author: { login: string } | null; body: string; createdAt: string };
@@ -91,6 +93,11 @@ export function loadConfig(path = CONFIG_PATH): Config {
       throw new Error(`Ungültige Modellzuordnung: ${phase}`);
     }
     checkModel(model, `models.${phase}`);
+  }
+  if (c.autoUpdate !== undefined) {
+    if (!c.autoUpdate || typeof c.autoUpdate !== "object" || Array.isArray(c.autoUpdate)) throw new Error("autoUpdate muss ein Objekt sein, z. B. { \"everyMinutes\": 15 }");
+    c.autoUpdate = { everyMinutes: 15, ...c.autoUpdate };
+    if (typeof c.autoUpdate.everyMinutes !== "number" || c.autoUpdate.everyMinutes < 5) throw new Error("autoUpdate.everyMinutes muss eine Zahl ab 5 sein");
   }
   return {
     label: "factory", maxParallel: 2, model: "opus", workflow: "starter-kit", pollSeconds: 60,
@@ -817,6 +824,85 @@ async function tickRepo(cfg: Config, repo: string, containers: Container[], slot
   await syncPreviews(cfg, repo, issues).catch((e) => log("preview:error", { repo, error: String(e) }));
 }
 
+// ---------- Selbst-Update ----------
+// Übernommen wird nur ein Commit, der der Merge-Commit eines gemergten PRs auf genau diesem Branch ist und
+// von GitHub als verifiziert gilt. Direkte Pushes (auch von Agents mit demselben Login) werden ignoriert.
+// Der Runner lässt dann aus, startet scripts/self-update.sh als eigene systemd-Einheit und wird von dort neu gestartet.
+
+const FACTORY_DIR = process.env.FACTORY_DIR ?? new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+let lastUpdateCheck = 0;
+let lastUpdateNote = "";
+let updateLaunched = "";
+
+export type UpdateFacts = {
+  branch: string; local: string; remote: string; failed: string; fastForward: boolean;
+  verified: boolean; pulls: { merged_at: string | null; merge_commit_sha: string | null; base?: { ref: string }; number: number }[];
+};
+
+/** Entscheidet, ob origin/<branch> übernommen wird. Ergebnis: Ziel-Commit oder Grund für die Ablehnung. */
+export function updateDecision(f: UpdateFacts): { sha: string; pr: number } | { skip: string } {
+  if (f.local === f.remote) return { skip: "aktuell" };
+  if (f.remote === f.failed) return { skip: "schon einmal fehlgeschlagen" };
+  if (!f.fastForward) return { skip: "kein Fast-Forward (lokale Änderungen oder Force-Push)" };
+  if (!f.verified) return { skip: "Commit nicht verifiziert" };
+  const pr = f.pulls.find((p) => p.merged_at && p.merge_commit_sha === f.remote && p.base?.ref === f.branch);
+  if (!pr) return { skip: "kein Merge-Commit eines gemergten PRs" };
+  return { sha: f.remote, pr: pr.number };
+}
+
+const githubRepoOf = (url: string) => url.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? null;
+
+async function updateFacts(cfg: Config): Promise<UpdateFacts | null> {
+  const git = (...a: string[]) => run(["git", "-C", FACTORY_DIR, ...a]);
+  const branch = (await git("rev-parse", "--abbrev-ref", "HEAD")).trim();
+  const repo = githubRepoOf(await git("remote", "get-url", "origin"));
+  if (!repo) throw new Error("origin ist kein GitHub-Repo");
+  await git("fetch", "--quiet", "origin", branch);
+  const local = (await git("rev-parse", "HEAD")).trim();
+  const remote = (await git("rev-parse", `origin/${branch}`)).trim();
+  const failedFile = join(cfg.dataDir, "update-failed");
+  const failed = existsSync(failedFile) ? readFileSync(failedFile, "utf8").trim() : "";
+  if (local === remote || remote === failed) return { branch, local, remote, failed, fastForward: true, verified: false, pulls: [] };
+  const fastForward = await git("merge-base", "--is-ancestor", local, remote).then(() => true, () => false);
+  const commit = JSON.parse(await gh(["api", `repos/${repo}/commits/${remote}`]));
+  const pulls = JSON.parse(await gh(["api", `repos/${repo}/commits/${remote}/pulls`]));
+  return { branch, local, remote, failed, fastForward, verified: commit?.commit?.verification?.verified === true, pulls: Array.isArray(pulls) ? pulls : [] };
+}
+
+export async function maybeUpdate(cfg: Config, busy: boolean) {
+  if (!cfg.autoUpdate) return;
+  const pending = join(cfg.dataDir, "update-pending");
+  if (existsSync(pending)) {
+    const target = readFileSync(pending, "utf8").trim();
+    // Hängt ein Update (Skript abgestürzt), arbeitet die Factory nach einer Weile mit der alten Version weiter
+    if (Date.now() - statSync(pending).mtimeMs > (cfg.jobTimeoutMinutes + 60) * 60_000) {
+      log("update:stale", { target });
+      rmSync(pending, { force: true });
+      return;
+    }
+    if (busy || existsSync(join(cfg.dataDir, "drain")) || updateLaunched === target) return;
+    log("update:start", { target });
+    await run(["systemd-run", "--unit", `factory-update-${target.slice(0, 12)}`, "--collect", "--quiet",
+      "/bin/bash", join(FACTORY_DIR, "scripts", "self-update.sh"), target, cfg.dataDir, cfg.image]);
+    updateLaunched = target;
+    return;
+  }
+  if (Date.now() - lastUpdateCheck < cfg.autoUpdate.everyMinutes * 60_000) return;
+  lastUpdateCheck = Date.now();
+  const facts = await updateFacts(cfg);
+  if (!facts) return;
+  const d = updateDecision(facts);
+  if ("sha" in d) {
+    writeFileSync(pending, d.sha + "\n");
+    log("update:pending", { from: facts.local.slice(0, 7), to: d.sha.slice(0, 7), pr: d.pr, busy });
+    lastUpdateNote = "";
+    return;
+  }
+  const note = `${facts.remote}:${d.skip}`;
+  if (d.skip !== "aktuell" && note !== lastUpdateNote) log("update:skipped", { to: facts.remote.slice(0, 7), reason: d.skip });
+  lastUpdateNote = note;
+}
+
 let draining = false;
 async function tick(cfg: Config) {
   let containers = await listContainers();
@@ -839,9 +925,12 @@ async function tick(cfg: Config) {
   containers = (await listContainers()).filter((c) => c.running);
   const improving = await improveRunning(cfg);
 
-  // Auslaufen (factory-shutdown): laufende Phasen fertig auswerten, aber nichts Neues starten
-  if (existsSync(join(cfg.dataDir, "drain"))) {
-    if (!draining) log("runner:draining", { running: containers.map((c) => `${c.repo}#${c.issue}/${c.phase}`), improving });
+  await maybeUpdate(cfg, containers.length > 0 || improving).catch((e) => log("update:error", { error: redact(String(e)) }));
+
+  // Auslaufen (factory-shutdown oder Update): laufende Phasen fertig auswerten, aber nichts Neues starten
+  const reason = existsSync(join(cfg.dataDir, "drain")) ? "shutdown" : existsSync(join(cfg.dataDir, "update-pending")) ? "update" : null;
+  if (reason) {
+    if (!draining) log("runner:draining", { reason, running: containers.map((c) => `${c.repo}#${c.issue}/${c.phase}`), improving });
     draining = true;
     return;
   }
