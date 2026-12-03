@@ -112,6 +112,8 @@ ssh -t factory "sudo bash -c 'cd /opt/software-factory && ./scripts/add-repo.sh 
 
 You do not have to start the factory again. All projects use the same board "Software Factory".
 
+> **NOTE:** If `secrets.env` on the factory computer has `FACTORY_JOB_GH_TOKEN`, you must also give the new repository to this fine-grained token. Go to github.com → Settings → Developer settings → Fine-grained tokens. Open the token. Add the repository in "Repository access". If you do not do this, the log shows `token:warning` and the agents cannot push. Refer to the README, section "Eigene GitHub-Tokens für die Container".
+
 ### B3. Write the briefing
 
 Open `docs/briefing.md`. Write some sentences about these items:

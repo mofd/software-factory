@@ -166,7 +166,29 @@ Die Factory startet die **unveränderte, offizielle Claude Code CLI** auf deinem
 - Antworten und Änderungswünsche nimmt die Factory nur von dir an (plus `allowedUsers`). Fremde Kommentare sieht der Agent nicht.
 - Ein Bau zählt nur, wenn `factory-verify` auf genau dem gepushten Commit grün ist und die Spec unverändert bleibt. Besteht die Abnahme nach zwei Runden nicht, landet der PR mit „Abnahme nicht bestanden“ bei dir, nie als bestanden.
 - Vorschauen laufen ohne Zugangsdaten, mit Passwort und mit Domain über HTTPS.
-- Die Agents arbeiten mit deinem GitHub-Login. Für mehr Trennung: eigener GitHub-Account für die Factory oder ein Fine-grained Token, der nur deine Factory-Repos erreicht.
+- Ohne weitere Einstellung arbeiten die Agents mit deinem GitHub-Login. Besser: eigene Fine-grained Tokens für die Container, siehe unten.
+
+### Eigene GitHub-Tokens für die Container
+
+Der Runner selbst (Labels, Board, Kommentare, Prüfung der Builds) bleibt bei `gh auth login`. Die Agent-Container bekommen eigene, eingeschränkte Tokens, wenn sie in `/etc/software-factory/secrets.env` stehen:
+
+| Variable | Für | Repository access | Repository permissions |
+|---|---|---|---|
+| `FACTORY_JOB_GH_TOKEN` | Prüfung, Bau, Abnahme, Vorschau | nur die Projekt-Repos, **nicht** das Factory-Repo | Contents, Issues, Pull requests: Read and write (Metadata: Read kommt automatisch). Ändern Agents `.github/workflows`, zusätzlich Workflows: Read and write |
+| `FACTORY_IMPROVE_GH_TOKEN` | Verbesserungs-Lauf | Factory-Repo und Projekt-Repos | Contents, Issues, Pull requests: Read and write |
+
+Anlegen: github.com → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token, Resource owner dein Konto, „Only select repositories“. Ablaufdatum notieren, danach brauchst du einen neuen Token.
+
+Eintragen auf dem Server (Werte nie in Chats oder Issues kopieren), dann `systemctl restart software-factory`:
+
+```
+FACTORY_JOB_GH_TOKEN=github_pat_...
+FACTORY_IMPROVE_GH_TOKEN=github_pat_...
+```
+
+Beim Start zeigt `runner:started` mit `jobToken`/`improveToken`, welcher Token gilt. Fehlt einem Token ein Projekt-Repo oder darf der Job-Token ins Factory-Repo schreiben, steht `token:warning` im Log. Neue Repos (`add-repo.sh`) musst du im Job-Token zusätzlich freigeben. Ohne eigene Tokens bleibt alles wie bisher.
+
+**Grenze:** Ein Token, der einen Branch pushen darf, darf bei GitHub auch mergen. Der Verbesserungs-Lauf könnte also im Factory-Repo einen PR mergen. Das Playbook verbietet es, und das Selbst-Update übernimmt nur Merges auf dem Branch, den der Server geklont hat. Der Verbesserungs-Lauf öffnet seine PRs gegen den Standard-Branch des Factory-Repos. Ist das nicht der Branch des Servers, erreicht ein solcher Merge den Server nicht. Die Job-Agents dagegen kommen mit `FACTORY_JOB_GH_TOKEN` gar nicht an das Factory-Repo.
 - Getestet: Ubuntu 24.04 auf Hostinger KVM 2, Next.js-Projekte. Weitere Stacks sind vorgesehen, aber noch nicht erprobt.
 
 Tests für den Runner: `node --test runner/main.test.ts` (Node 22.6+, ohne GitHub und Docker).

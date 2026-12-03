@@ -66,3 +66,7 @@ if [ "$NEW_BOARD" = 1 ] && systemctl is-active --quiet software-factory 2>/dev/n
   systemctl restart software-factory && echo "Runner neu gestartet, die Spalten erscheinen in wenigen Sekunden."
 fi
 echo "Fertig. Die Factory übernimmt Issues mit Label 'factory' in $REPO ab der nächsten Minute."
+if grep -qE '^FACTORY_JOB_GH_TOKEN=.' "$(dirname "$CONF")/secrets.env" 2>/dev/null; then
+  echo "Wichtig: Gib $REPO auch im Fine-grained Token FACTORY_JOB_GH_TOKEN frei (github.com → Settings → Developer settings → Fine-grained tokens)."
+  echo "Sonst können die Agents dort nichts pushen. Der Runner warnt im Log mit token:warning."
+fi

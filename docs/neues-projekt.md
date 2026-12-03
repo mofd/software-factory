@@ -106,6 +106,8 @@ ssh -t factory "sudo bash -c 'cd /opt/software-factory && ./scripts/add-repo.sh 
 
 Ein Neustart der Factory ist nicht nötig. Alle Projekte teilen sich das Board „Software Factory“.
 
+> **Eigener Job-Token:** Steht auf dem Factory-Rechner `FACTORY_JOB_GH_TOKEN` in `secrets.env`, gib das neue Repo zusätzlich in diesem Fine-grained Token frei: github.com → Settings → Developer settings → Fine-grained tokens → Token öffnen → Repository access → Repo hinzufügen. Sonst steht `token:warning` im Log und die Agents können nicht pushen. Siehe README, Abschnitt „Eigene GitHub-Tokens für die Container“.
+
 ### B3. Briefing schreiben
 
 Öffne `docs/briefing.md` und beschreib in wenigen Sätzen:

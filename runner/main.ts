@@ -169,7 +169,51 @@ export function redact(text: string): string {
   return text
     .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[Zugangsdaten entfernt]")
     .replace(/\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, "[Zugangsdaten entfernt]")
-    .replace(/(CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|GH_TOKEN|GITHUB_TOKEN)=\S+/g, "$1=[entfernt]");
+    .replace(/(CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|GH_TOKEN|GITHUB_TOKEN|FACTORY_JOB_GH_TOKEN|FACTORY_IMPROVE_GH_TOKEN)=\S+/g, "$1=[entfernt]");
+}
+
+// ---------- GitHub-Zugang der Container ----------
+// Der Runner selbst (Labels, Board, Kommentare, Prüfung der Builds) arbeitet mit dem Login aus `gh auth login`.
+// Agent-Container bekommen, wenn in secrets.env gesetzt, einen eigenen, eingeschränkten Token:
+//   FACTORY_JOB_GH_TOKEN      Prüfung, Bau, Abnahme, Vorschau-Klon: nur die angebundenen Projekt-Repos
+//   FACTORY_IMPROVE_GH_TOKEN  Verbesserungs-Lauf: Projekt-Repos lesen, im Factory-Repo Branch und PR anlegen
+// Ohne eigenen Token gilt wie bisher der Login des Runners.
+
+export type TokenKind = "job" | "improve";
+const TOKEN_VAR: Record<TokenKind, string> = { job: "FACTORY_JOB_GH_TOKEN", improve: "FACTORY_IMPROVE_GH_TOKEN" };
+
+/** Herkunft des Tokens für eine Container-Art, ohne den Wert zu zeigen */
+export const tokenSource = (kind: TokenKind) => (process.env[TOKEN_VAR[kind]]?.trim() ? "eigener Token" : "Login des Runners");
+
+export async function tokenFor(kind: TokenKind): Promise<string> {
+  const own = process.env[TOKEN_VAR[kind]]?.trim();
+  return own || (await gh(["auth", "token"])).trim();
+}
+
+/** Prüft beim Start und bei geänderten Repos, ob die eigenen Tokens zu ihrer Aufgabe passen. Gibt Warnungen zurück. */
+export async function checkTokens(cfg: Config): Promise<string[]> {
+  const warnings: string[] = [];
+  const access = async (token: string, repo: string): Promise<{ push: boolean; pull: boolean } | null> => {
+    try {
+      const p = JSON.parse(await run(["gh", "api", `repos/${repo}`, "--jq", ".permissions // {}"], { env: { GH_TOKEN: token } }));
+      return { push: p.push === true, pull: p.pull === true };
+    } catch { return null; }
+  };
+  const job = process.env.FACTORY_JOB_GH_TOKEN?.trim();
+  if (job) {
+    for (const repo of cfg.repos) {
+      const a = await access(job, repo);
+      if (!a?.push) warnings.push(`FACTORY_JOB_GH_TOKEN darf in ${repo} nicht schreiben. Repo im Token freigeben (Contents, Issues, Pull requests: Lesen und Schreiben).`);
+    }
+    if (cfg.factoryRepo && (await access(job, cfg.factoryRepo))?.push) {
+      warnings.push(`FACTORY_JOB_GH_TOKEN darf im Factory-Repo ${cfg.factoryRepo} schreiben. Das soll er nicht: Repo aus dem Token entfernen.`);
+    }
+  }
+  const improve = process.env.FACTORY_IMPROVE_GH_TOKEN?.trim();
+  if (improve && cfg.factoryRepo && !(await access(improve, cfg.factoryRepo))?.push) {
+    warnings.push(`FACTORY_IMPROVE_GH_TOKEN darf im Factory-Repo ${cfg.factoryRepo} nicht schreiben. Der Verbesserungs-Lauf kann so keinen PR öffnen.`);
+  }
+  return warnings;
 }
 
 // ---------- Dauerhafter Zustand pro Issue (nur für den Runner) ----------
@@ -448,7 +492,7 @@ async function launch(cfg: Config, repo: string, issue: Issue, phase: Phase, mod
   await setStage(repo, issue, status);
   await syncBoard(cfg, issue.url, status);
 
-  const ghToken = (await gh(["auth", "token"])).trim();
+  const ghToken = await tokenFor("job");
   const authVar = process.env.CLAUDE_CODE_OAUTH_TOKEN ? "CLAUDE_CODE_OAUTH_TOKEN" : "ANTHROPIC_API_KEY";
   await docker(["rm", "-f", name]).catch(() => {});
   await docker([
@@ -639,7 +683,7 @@ async function syncPreviews(cfg: Config, repo: string, issues: Issue[]) {
     rmSync(src, { recursive: true, force: true });
     mkdirSync(src, { recursive: true });
     chownSync(src, CONTAINER_UID, CONTAINER_UID);
-    const ghToken = (await gh(["auth", "token"])).trim();
+    const ghToken = await tokenFor("job");
     await docker(["run", "--rm", "-e", `REPO=${repo}`, "-e", `BRANCH=factory/${issueNr}`, "-e", "GH_TOKEN",
       "-v", `${src}:/src`, "--entrypoint", "bash", image, "-c",
       `gh auth setup-git >/dev/null && gh repo clone "$REPO" /src/app -- --quiet --depth 1 --branch "$BRANCH"`], { GH_TOKEN: ghToken });
@@ -708,7 +752,7 @@ async function maybeImprove(cfg: Config, freeSlots: number) {
   mkdirSync(work, { recursive: true }); mkdirSync(runs, { recursive: true });
   if (!existsSync(metrics)) writeFileSync(metrics, "");
   chownSync(work, CONTAINER_UID, CONTAINER_UID);
-  const ghToken = (await gh(["auth", "token"])).trim();
+  const ghToken = await tokenFor("improve");
   const authVar = process.env.CLAUDE_CODE_OAUTH_TOKEN ? "CLAUDE_CODE_OAUTH_TOKEN" : "ANTHROPIC_API_KEY";
   await docker(["run", "-d", "--name", "sf-improve", "--label", "sf.improve=1",
     ...agentLimits(cfg),
@@ -964,10 +1008,17 @@ async function main() {
     login: FACTORY_LOGIN, allowedUsers: cfg.allowedUsers ?? [],
     preview: cfg.preview ? previewLink(cfg, 1).replace(/:4001$/, ":4001…") : "aus",
     containerUid: CONTAINER_UID, repos: cfg.repos, maxParallel: cfg.maxParallel, model: cfg.model, workflow: cfg.workflow,
+    jobToken: tokenSource("job"), improveToken: tokenSource("improve"),
   });
+  let tokensCheckedFor = "";
   while (true) {
     try {
       cfg = loadConfig();
+      const key = JSON.stringify([cfg.repos, cfg.factoryRepo]);
+      if (key !== tokensCheckedFor) {
+        tokensCheckedFor = key;
+        for (const warning of await checkTokens(cfg)) log("token:warning", { warning });
+      }
       await tick(cfg);
     } catch (e) {
       log("tick:error", { error: String(e) });

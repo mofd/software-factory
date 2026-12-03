@@ -179,7 +179,7 @@ import { finish } from "./main.ts";
 type Call = { cmd: string[]; stdin: string };
 const calls: Call[] = [];
 let headSha = "abc1234";
-const fake = { graphql: "" as string | null, search: "[]" }; // graphql: null = Aufruf schlägt fehl
+const fake = { graphql: "" as string | null, search: "[]", permissions: {} as Record<string, { push: boolean; pull: boolean }> }; // graphql: null = Aufruf schlägt fehl
 (globalThis as any).Bun = {
   spawn(cmd: string[], opts: any) {
     const call: Call = { cmd, stdin: "" };
@@ -192,6 +192,11 @@ const fake = { graphql: "" as string | null, search: "[]" }; // graphql: null = 
     }
     if (cmd[0] === "gh" && cmd[1] === "api" && String(cmd[2]).includes("/git/ref/heads/")) out = headSha + "\n";
     if (cmd[0] === "gh" && cmd[1] === "pr" && cmd[2] === "diff") out = "src/app/page.tsx\n";
+    if (cmd[0] === "gh" && cmd[1] === "auth" && cmd[2] === "token") out = "runner-login-token\n";
+    if (cmd[0] === "gh" && cmd[1] === "api" && /^repos\/[^/]+\/[^/]+$/.test(String(cmd[2])) && cmd[4] === ".permissions // {}") {
+      const p = fake.permissions[`${opts.env?.GH_TOKEN}@${String(cmd[2]).slice(6)}`];
+      if (p) out = JSON.stringify(p); else { err = "HTTP 404: Not Found"; code = 1; }
+    }
     return {
       stdout: new Blob([out]).stream(), stderr: new Blob([err]).stream(), kill() {},
       exited: (async () => { if (opts.stdin instanceof Blob) call.stdin = await opts.stdin.text(); return code; })(),
@@ -364,4 +369,43 @@ test("Ausstehendes Update: wartet, solange etwas läuft, startet dann self-updat
   await tick(config);
   assert.ok(!calls.some((x) => x.cmd[0] === "systemd-run"), "nur einmal starten");
   assert.ok(!calls.some((x) => x.cmd[0] === "gh"), "keine neuen Phasen während des Updates");
+});
+
+// ---------- Eigene Tokens für Container ----------
+
+import { tokenFor, tokenSource, checkTokens } from "./main.ts";
+
+test("Container bekommen den eigenen Token, sonst den Login des Runners", async () => {
+  delete process.env.FACTORY_JOB_GH_TOKEN; delete process.env.FACTORY_IMPROVE_GH_TOKEN;
+  assert.equal(await tokenFor("job"), "runner-login-token");
+  assert.equal(tokenSource("job"), "Login des Runners");
+  process.env.FACTORY_JOB_GH_TOKEN = " job-token\n";
+  assert.equal(await tokenFor("job"), "job-token");
+  assert.equal(tokenSource("job"), "eigener Token");
+  assert.equal(await tokenFor("improve"), "runner-login-token", "Verbesserung nutzt nicht den Job-Token");
+  delete process.env.FACTORY_JOB_GH_TOKEN;
+});
+
+test("Token-Prüfung warnt bei fehlendem Projektzugriff und bei Schreibrecht im Factory-Repo", async () => {
+  const config = cfg({ repos: ["mofd/app", "mofd/neu"], factoryRepo: "mofd/software-factory" });
+  process.env.FACTORY_JOB_GH_TOKEN = "job"; process.env.FACTORY_IMPROVE_GH_TOKEN = "imp";
+  fake.permissions = {
+    "job@mofd/app": { push: true, pull: true },
+    "job@mofd/software-factory": { push: false, pull: true },
+    "imp@mofd/software-factory": { push: true, pull: true },
+  };
+  assert.deepEqual((await checkTokens(config)).map((w) => w.split(" ").slice(0, 6).join(" ")),
+    ["FACTORY_JOB_GH_TOKEN darf in mofd/neu nicht schreiben."]);
+  fake.permissions["job@mofd/software-factory"] = { push: true, pull: true };
+  fake.permissions["imp@mofd/software-factory"] = { push: false, pull: true };
+  const w = await checkTokens(config);
+  assert.ok(w.some((x) => x.includes("Factory-Repo mofd/software-factory schreiben. Das soll er nicht")));
+  assert.ok(w.some((x) => x.startsWith("FACTORY_IMPROVE_GH_TOKEN darf im Factory-Repo")));
+  assert.ok(!w.some((x) => /job|imp(?!rove)/.test(x.replace(/FACTORY_\w+/g, ""))), "keine Token-Werte in Warnungen");
+  delete process.env.FACTORY_JOB_GH_TOKEN; delete process.env.FACTORY_IMPROVE_GH_TOKEN; fake.permissions = {};
+  assert.deepEqual(await checkTokens(config), [], "ohne eigene Tokens nichts zu prüfen");
+});
+
+test("Token-Variablen werden aus Texten entfernt", () => {
+  assert.equal(redact("FACTORY_JOB_GH_TOKEN=abc FACTORY_IMPROVE_GH_TOKEN=def"), "FACTORY_JOB_GH_TOKEN=[entfernt] FACTORY_IMPROVE_GH_TOKEN=[entfernt]");
 });
