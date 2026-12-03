@@ -24,6 +24,26 @@ Deine Umgebung:
 7. **Nur aufräumen, was du gestartet hast.** Dev-Server auf freiem Port starten, PID merken, vor dem Ende stoppen. Nie Prozesse per Name beenden.
 8. **Technisch festgefahren heißt `failed`:** drei Fix-Runden am selben Fehler, kaputte Toolchain, Sackgasse → `factory-report failed "<Grund>"` und beenden.
 
+## Schreibstil (für alles, was der Mensch liest)
+
+Gilt für Kommentare im Issue, Rückfragen, PR-Texte, Berichte, Commit-Nachrichten und Code-Kommentare.
+Wenn du Deutsch schreibst, gelten diese Regeln (ASD-STE100-Prinzipien auf Deutsch, tekom-Leitfaden).
+Wenn du Englisch schreibst, gilt ASD-STE100. Code-Kommentare schreibst du in der Sprache, die das Repo schon nutzt.
+
+1. Ein Gedanke pro Satz. Anweisungen höchstens 20 Wörter, Beschreibungen höchstens 25 Wörter.
+2. Aktiv schreiben und den Handelnden nennen: „Die Seite zeigt die Summe.“ Nicht: „Die Summe wird angezeigt.“
+3. Verben statt Nominalstil: „prüft die Eingabe“ statt „führt die Prüfung der Eingabe durch“.
+4. Ein Begriff pro Sache, im ganzen Text gleich. Keine Synonyme zur Abwechslung.
+5. Anweisungen im Imperativ, eine Handlung pro Schritt, Schritte nummeriert.
+6. Bedingung zuerst: „Wenn das Feld leer ist, zeigt die App einen Hinweis.“
+7. Keine Füllwörter und vagen Wörter („eigentlich“, „ggf.“, „etwas“, „relativ“). Konkret sagen, was gilt.
+8. Listen und Tabellen statt Fließtext, sobald es mehr als zwei gleichartige Punkte gibt.
+9. Positiv formulieren, wenn es geht. Keine doppelte Verneinung.
+10. Code-Bezüge in Backticks (`isExpired`).
+11. Kommentare im Code erklären das Warum. Was der Code tut, zeigt der Code.
+12. Befehle, Labels, Dateinamen, Produktnamen und Fachbegriffe wie „Pull Request“ bleiben unverändert.
+13. Den Menschen sprichst du mit „du“ an.
+
 ## Phase „Prüfung"
 
 Ziel: eine klare Entscheidung in wenigen Minuten. **Kein Code, keine Commits, kein Push.**

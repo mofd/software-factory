@@ -117,9 +117,10 @@ You do not have to start the factory again. All projects use the same board "Sof
 The agents push with the fine-grained token `factory-jobs` (`FACTORY_JOB_GH_TOKEN`). The token can only get access to the repositories that you select.
 
 1. Open https://github.com/settings/personal-access-tokens.
-2. Click `factory-jobs`. Then click **Edit**.
-3. In **Repository access**, add the repository `mofd/NAME`.
-4. Click **Update**.
+2. Click `factory-jobs`.
+3. Click **Edit**.
+4. In **Repository access**, add the repository `mofd/NAME`.
+5. Click **Update**.
 
 The value of the token does not change. You do not have to change the factory computer.
 
@@ -131,7 +132,7 @@ Optional: Examine the log:
 ssh factory 'journalctl -u software-factory -n 20 --no-pager -o cat | grep token:warning'
 ```
 
-If the command shows no text, the token is correct. If the command shows `darf in mofd/NAME nicht schreiben`, do step 3 again. If `secrets.env` does not have the line `FACTORY_JOB_GH_TOKEN`, you do not have to do this step. For more data, refer to the README, section "Eigene GitHub-Tokens für die Container".
+If the command shows no text, the token is correct. If the command shows `darf in mofd/NAME nicht schreiben`, do steps 2 to 5 again. If `secrets.env` does not have the line `FACTORY_JOB_GH_TOKEN`, you do not have to do this step. For more data, refer to the README, section "Eigene GitHub-Tokens für die Container".
 
 ### B3. Write the briefing
 
@@ -267,6 +268,21 @@ If nothing occurs after two minutes, refer to Part D.
 
 ---
 
+## Part D: Troubleshooting
+
+| Problem | Check and repair |
+|---|---|
+| The issue does not get `factory:new`. | Make sure that the issue has the label `factory`. Make sure that you did step B2. If the agents cannot push, make sure that you did step B2a. Look at the log: `ssh factory 'journalctl -u software-factory -n 30 --no-pager -o cat'` |
+| The log shows `tick:error` with "Modellname". | `/etc/software-factory/config.json` has a model name that is not correct. Use `sonnet`, `opus`, `haiku`, `opusplan`, `default` or `claude-…`. |
+| The log shows `issues:fallback`. | The GitHub API had a short problem. The factory used the search and continued. If this occurs again and again, look at githubstatus.com. |
+| The preview stops again and again (`preview:stopped … abgestürzt`). | `.factory/setup.json` does not have `preview`. Or the command does not start on `$PORT` and `0.0.0.0`. |
+| The build stops at `factory-verify`. | Make sure that `install` does not make files that Git does not track (for example a lock file). Commit these files. |
+| The pull request is not in the list on github.com. | During GitHub problems, the search is late. The direct link in the issue works. |
+
+You set the workflow (`pocock` or `starter-kit`) for the full factory, not for each project. Refer to [pocock-workflow.md](pocock-workflow.md).
+
+---
+
 ## Part E: Stop the factory computer safely
 
 ```bash
@@ -286,16 +302,3 @@ ssh -t factory "sudo factory-shutdown"
 When you start the computer again, the factory starts automatically. It continues each issue at its current status, for example `factory:approved` or `factory:accepting`.
 
 > **NOTE:** If the command `factory-shutdown` is not available, the factory computer has an old version. Then do this command: `ssh -t factory "sudo bash -c 'cd /opt/software-factory && git pull --ff-only && ./setup.sh'"`
-
-## Part D: Troubleshooting
-
-| Problem | Check and repair |
-|---|---|
-| The issue does not get `factory:new`. | Make sure that the issue has the label `factory`. Make sure that you did step B2. If the agents cannot push, make sure that you did step B2a. Look at the log: `ssh factory 'journalctl -u software-factory -n 30 --no-pager -o cat'` |
-| The log shows `tick:error` with "Modellname". | `/etc/software-factory/config.json` has a model name that is not correct. Use `sonnet`, `opus`, `haiku`, `opusplan`, `default` or `claude-…`. |
-| The log shows `issues:fallback`. | The GitHub API had a short problem. The factory used the search and continued. If this occurs again and again, look at githubstatus.com. |
-| The preview stops again and again (`preview:stopped … abgestürzt`). | `.factory/setup.json` does not have `preview`. Or the command does not start on `$PORT` and `0.0.0.0`. |
-| The build stops at `factory-verify`. | Make sure that `install` does not make files that Git does not track (for example a lock file). Commit these files. |
-| The pull request is not in the list on github.com. | During GitHub problems, the search is late. The direct link in the issue works. |
-
-You set the workflow (`pocock` or `starter-kit`) for the full factory, not for each project. Refer to [pocock-workflow.md](pocock-workflow.md).
