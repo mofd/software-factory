@@ -787,6 +787,7 @@ export type DashboardSnapshot = {
   version: { commit: string; subject: string; date: string; branch: string } | null;
   runner: {
     startedAt: string; draining: string | null; updatePending: string | null; autoUpdateMinutes: number | null;
+    updateCheck: UpdateCheckResult | null;
     maxParallel: number; workflow: string; model: string; models: Config["models"]; pollSeconds: number; jobTimeoutMinutes: number;
     jobToken: string; improveToken: string; tokenWarnings: string[];
   };
@@ -820,6 +821,7 @@ export function buildSnapshot(cfg: Config, parts: {
       startedAt: dash.startedAt, draining: parts.draining,
       updatePending: existsSync(pendingFile) ? readFileSync(pendingFile, "utf8").trim().slice(0, 7) : null,
       autoUpdateMinutes: cfg.autoUpdate?.everyMinutes ?? null,
+      updateCheck: lastUpdateResult,
       maxParallel: cfg.maxParallel, workflow: cfg.workflow, model: cfg.model, models: cfg.models,
       pollSeconds: cfg.pollSeconds, jobTimeoutMinutes: cfg.jobTimeoutMinutes,
       jobToken: tokenSource("job"), improveToken: tokenSource("improve"), tokenWarnings: dash.tokenWarnings,
@@ -851,6 +853,41 @@ async function updateDashboard(cfg: Config, containers: Container[], improving: 
   } catch (e) { log("dashboard:error", { error: String(e) }); }
 }
 
+let dashboardCfg: Config | null = null; // aktuelle Config für Aktionen aus dem Dashboard
+const dashboardPage = () => join(FACTORY_DIR, "runner", "dashboard.html");
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+
+/**
+ * Aktionen nimmt der Runner nur per POST mit dem Header X-Factory-Action an. Eine fremde Seite kann diesen Header
+ * ohne CORS-Freigabe nicht setzen, also kann sie den angemeldeten Browser nicht für die Aktion benutzen.
+ * Schickt der Browser eine Herkunft (Origin), muss sie zum aufgerufenen Host passen.
+ */
+export function actionAllowed(req: Request): boolean {
+  if (req.method !== "POST" || req.headers.get("x-factory-action") !== "1") return false;
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  try { return new URL(origin).host === req.headers.get("host"); } catch { return false; }
+}
+
+export async function handleDashboard(req: Request, cfgNow: Config | null = dashboardCfg): Promise<Response> {
+  const path = new URL(req.url).pathname;
+  if (path === "/api/status" && req.method === "GET") return jsonResponse(dash.snapshot ?? { updatedAt: null });
+  if (path === "/api/update-check") {
+    if (!actionAllowed(req)) return jsonResponse({ error: "Nicht erlaubt" }, 403);
+    const cfg = cfgNow;
+    if (!cfg?.autoUpdate) return jsonResponse({ error: "Selbst-Update ist aus (Config autoUpdate fehlt)." }, 409);
+    log("update:check-requested", {});
+    const result = await checkForUpdate(cfg, !!dash.snapshot && (dash.snapshot.jobs.length > 0 || dash.snapshot.improving));
+    if (dash.snapshot) dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, updateCheck: result, updatePending: result.result === "ausstehend" ? result.to ?? null : dash.snapshot.runner.updatePending } };
+    return jsonResponse(result);
+  }
+  if ((path === "/" || path === "/index.html") && req.method === "GET") {
+    return new Response(readFileSync(dashboardPage()), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  }
+  return new Response("Nicht gefunden", { status: 404 });
+}
+
 async function startDashboard(cfg: Config) {
   if (cfg.dashboard === false) return;
   dash.version = await run(["git", "-C", FACTORY_DIR, "log", "-1", "--format=%h%x09%s%x09%cI"]).then(async (out) => {
@@ -858,20 +895,7 @@ async function startDashboard(cfg: Config) {
     const branch = (await run(["git", "-C", FACTORY_DIR, "rev-parse", "--abbrev-ref", "HEAD"])).trim();
     return { commit, subject, date, branch };
   }).catch(() => null);
-  const page = join(FACTORY_DIR, "runner", "dashboard.html");
-  Bun.serve({
-    hostname: "127.0.0.1", port: DASHBOARD_INTERNAL_PORT,
-    fetch(req: Request) {
-      const path = new URL(req.url).pathname;
-      if (path === "/api/status") {
-        return new Response(JSON.stringify(dash.snapshot ?? { updatedAt: null }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-      }
-      if (path === "/" || path === "/index.html") {
-        return new Response(readFileSync(page), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-      }
-      return new Response("Nicht gefunden", { status: 404 });
-    },
-  });
+  Bun.serve({ hostname: "127.0.0.1", port: DASHBOARD_INTERNAL_PORT, fetch: (req) => handleDashboard(req) });
   log("dashboard:started", { local: `http://127.0.0.1:${DASHBOARD_INTERNAL_PORT}`, public: cfg.preview ? previewLink(cfg, 0) : "nur lokal (kein preview konfiguriert)" });
 }
 
@@ -1046,19 +1070,52 @@ export async function maybeUpdate(cfg: Config, busy: boolean) {
     return;
   }
   if (Date.now() - lastUpdateCheck < cfg.autoUpdate.everyMinutes * 60_000) return;
-  lastUpdateCheck = Date.now();
-  const facts = await updateFacts(cfg);
-  if (!facts) return;
-  const d = updateDecision(facts);
-  if ("sha" in d) {
-    writeFileSync(pending, d.sha + "\n");
-    log("update:pending", { from: facts.local.slice(0, 7), to: d.sha.slice(0, 7), pr: d.pr, busy });
-    lastUpdateNote = "";
-    return;
+  await checkForUpdate(cfg, busy);
+}
+
+export type UpdateCheckResult = {
+  at: string; local: string | null; remote: string | null;
+  result: "aktuell" | "ausstehend" | "übersprungen" | "fehler"; to?: string; pr?: number; reason?: string;
+};
+let lastUpdateResult: UpdateCheckResult | null = null;
+let updateCheckRunning: Promise<UpdateCheckResult> | null = null;
+
+/** Eine Prüfung auf eine neue Version. Läuft nie doppelt: ein zweiter Aufruf wartet auf die laufende Prüfung. */
+export function checkForUpdate(cfg: Config, busy: boolean): Promise<UpdateCheckResult> {
+  if (!updateCheckRunning) {
+    updateCheckRunning = runUpdateCheck(cfg, busy).finally(() => { updateCheckRunning = null; });
   }
-  const note = `${facts.remote}:${d.skip}`;
-  if (d.skip !== "aktuell" && note !== lastUpdateNote) log("update:skipped", { to: facts.remote.slice(0, 7), reason: d.skip });
-  lastUpdateNote = note;
+  return updateCheckRunning;
+}
+
+async function runUpdateCheck(cfg: Config, busy: boolean): Promise<UpdateCheckResult> {
+  lastUpdateCheck = Date.now();
+  const at = new Date().toISOString();
+  const pending = join(cfg.dataDir, "update-pending");
+  if (existsSync(pending)) {
+    const to = readFileSync(pending, "utf8").trim().slice(0, 7);
+    return (lastUpdateResult = { at, local: dash.version?.commit ?? null, remote: null, result: "ausstehend", to });
+  }
+  try {
+    const facts = await updateFacts(cfg);
+    if (!facts) return (lastUpdateResult = { at, local: null, remote: null, result: "fehler", reason: "Git-Stand nicht lesbar" });
+    const base = { at, local: facts.local.slice(0, 7) || null, remote: facts.remote.slice(0, 7) || null };
+    const d = updateDecision(facts);
+    if ("sha" in d) {
+      writeFileSync(pending, d.sha + "\n");
+      log("update:pending", { from: facts.local.slice(0, 7), to: d.sha.slice(0, 7), pr: d.pr, busy });
+      lastUpdateNote = "";
+      return (lastUpdateResult = { ...base, result: "ausstehend", to: d.sha.slice(0, 7), pr: d.pr });
+    }
+    const note = `${facts.remote}:${d.skip}`;
+    if (d.skip !== "aktuell" && note !== lastUpdateNote) log("update:skipped", { to: facts.remote.slice(0, 7), reason: d.skip });
+    lastUpdateNote = note;
+    return (lastUpdateResult = d.skip === "aktuell" ? { ...base, result: "aktuell" } : { ...base, result: "übersprungen", reason: d.skip });
+  } catch (e) {
+    const reason = redact(String(e)).slice(0, 300);
+    log("update:error", { error: reason });
+    return (lastUpdateResult = { at, local: null, remote: null, result: "fehler", reason });
+  }
 }
 
 let draining = false;
@@ -1126,11 +1183,13 @@ async function main() {
     containerUid: CONTAINER_UID, repos: cfg.repos, maxParallel: cfg.maxParallel, model: cfg.model, workflow: cfg.workflow,
     jobToken: tokenSource("job"), improveToken: tokenSource("improve"),
   });
+  dashboardCfg = cfg;
   await startDashboard(cfg).catch((e) => log("dashboard:error", { error: String(e) }));
   let tokensCheckedFor = "";
   while (true) {
     try {
       cfg = loadConfig();
+      dashboardCfg = cfg;
       const key = JSON.stringify([cfg.repos, cfg.factoryRepo]);
       if (key !== tokensCheckedFor) {
         tokensCheckedFor = key;

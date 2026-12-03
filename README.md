@@ -129,6 +129,14 @@ Die Factory zeigt ihren Zustand im Browser: `http://<preview.host>:4000`, Login 
 | Vorschauen | Links auf die laufenden Vorschauen |
 | System | Version, Workflow, Modelle, Selbst-Update, GitHub-Zugang, Token-Warnungen; Hinweis beim Auslaufen (Shutdown, Update) |
 
+Der Button „Jetzt nach Updates suchen“ unter System startet die Update-Prüfung sofort, ohne die 15 Minuten abzuwarten:
+
+- Es gelten dieselben Regeln wie beim Selbst-Update. Der Runner übernimmt nur den verifizierten Merge-Commit eines gemergten PRs.
+- Laufende Phasen enden zuerst. Der Button erzwingt kein Update.
+- Das Dashboard zeigt das Ergebnis: aktuell, Update ausstehend (mit PR) oder nicht übernommen (mit Grund).
+- Der Runner nimmt den Aufruf nur per POST mit dem Header `X-Factory-Action` an. Wenn der Browser eine Herkunft (`Origin`) mitschickt, muss sie zum Host passen. So kann eine fremde Seite den Button nicht über deinen angemeldeten Browser auslösen.
+- Wenn `autoUpdate` in der Config fehlt, ist der Button gesperrt.
+
 Die Seite aktualisiert sich alle 10 Sekunden. Der Runner liefert sie nur auf `127.0.0.1:5000` aus. Von außen erreichbar ist sie nur über Caddy mit Passwort. Ohne `preview`-Konfiguration erreichst du sie per SSH-Tunnel: `ssh -L 5000:127.0.0.1:5000 factory`, dann `http://localhost:5000`. Abschalten: `"dashboard": false`.
 
 ## Sicher herunterfahren
