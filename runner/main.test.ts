@@ -548,3 +548,15 @@ test("Anleitungen: Route liefert nur die freigegebenen Dateien", async () => {
   assert.equal((await get("/anleitungen/..%2F..%2Fetc%2Fpasswd")).status, 404);
   assert.equal((await get("/anleitungen/README")).status, 404);
 });
+
+test("Anleitungen: Suchindex enthält jeden Abschnitt mit Link, Titel und Text", async () => {
+  const res = await handleDashboard(new Request("http://dash.local:4000/anleitungen/suche.json"));
+  assert.equal(res.status, 200);
+  const sections = await res.json() as { guide: string; url: string; title: string; text: string }[];
+  const token = sections.find((s) => s.title === "6.2 Token auf dem Factory-Rechner eintragen");
+  assert.ok(token, "Abschnitt 6.2 fehlt");
+  assert.equal(token!.url, "/anleitungen#62-token-auf-dem-factory-rechner-eintragen");
+  assert.ok(token!.text.includes("secrets.env") && !token!.text.includes("<"), "reiner Text ohne HTML");
+  assert.ok(sections.some((s) => s.guide === "neues-projekt" && s.url === "/anleitungen/neues-projekt#b2a-repo-im-job-token-freigeben"));
+  assert.ok(sections.every((s) => s.title && s.url.startsWith("/anleitungen")));
+});
