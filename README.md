@@ -129,7 +129,7 @@ Die Factory zeigt ihren Zustand im Browser: `http://<preview.host>:4000`, Login 
 | Vorschauen | Links auf die laufenden Vorschauen |
 | System | Version, Workflow, Modelle, Selbst-Update, GitHub-Zugang, Token-Warnungen; Hinweis beim Auslaufen (Shutdown, Update) |
 
-Der Link **Anleitungen** oben im Dashboard öffnet alle Anleitungen zur Nutzung als Hilfeseite: Übersicht ([docs/anleitungen.md](docs/anleitungen.md)), neues Projekt, Pocock-Workflow und die englische STE-Fassung. Der Runner rendert dafür nur die Dateien aus der Liste `GUIDES` in `runner/main.ts`. Links auf andere Dateien im Repo führen auf GitHub.
+Der Link **Anleitungen** oben im Dashboard öffnet alle Anleitungen zur Nutzung als Hilfeseite: Übersicht ([docs/anleitungen.md](docs/anleitungen.md)), neues Projekt, Pocock-Workflow und die englische STE-Fassung. Der Runner rendert dafür nur die Dateien aus der Liste `GUIDES` in `runner/main.ts`. Links auf andere Dateien im Repo führen auf GitHub. Das Suchfeld oben durchsucht alle Anleitungen. Den Suchindex liefert der Runner unter `/anleitungen/suche.json`, gesucht wird im Browser.
 
 Der Button „Jetzt nach Updates suchen“ unter System startet die Update-Prüfung sofort, ohne die 15 Minuten abzuwarten:
 

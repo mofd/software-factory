@@ -884,6 +884,7 @@ export async function handleDashboard(req: Request, cfgNow: Config | null = dash
     if (dash.snapshot) dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, updateCheck: result, updatePending: result.result === "ausstehend" ? result.to ?? null : dash.snapshot.runner.updatePending } };
     return jsonResponse(result);
   }
+  if (path === "/anleitungen/suche.json" && req.method === "GET") return jsonResponse(guideSections());
   if ((path === "/anleitungen" || path.startsWith("/anleitungen/")) && req.method === "GET") {
     const page = guidePage(path.slice("/anleitungen".length).replace(/^\//, "") || "anleitungen");
     return page ? new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } })
@@ -918,14 +919,47 @@ export function guideLink(fromFile: string, href: string, githubBase: string | n
 
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function guidePage(slug: string): string | null {
-  const guide = GUIDES.find((g) => g.slug === slug);
-  if (!guide) return null;
+const guideUrl = (slug: string) => `/anleitungen${slug === "anleitungen" ? "" : `/${slug}`}`;
+
+function renderGuide(guide: (typeof GUIDES)[number]) {
   const src = join(FACTORY_DIR, guide.file);
   if (!existsSync(src)) return null;
   const v = dash.version;
   const githubBase = dash.githubRepo && v ? `https://github.com/${dash.githubRepo}/blob/${v.branch}/` : null;
-  const { html, title } = renderMarkdown(readFileSync(src, "utf8"), (href) => guideLink(guide.file, href, githubBase));
+  return renderMarkdown(readFileSync(src, "utf8"), (href) => guideLink(guide.file, href, githubBase));
+}
+
+export type GuideSection = { guide: string; label: string; url: string; title: string; text: string };
+
+/**
+ * Suchindex für die Volltextsuche: jede Anleitung zerlegt in Abschnitte, je Überschrift einer.
+ * Die Seite sucht im Browser darin. So bleibt der Runner ohne Suchlogik, und die Suche ist ohne Wartezeit.
+ */
+export function guideSections(): GuideSection[] {
+  // Block-Elemente trennen Wörter, Inline-Elemente wie <code> nicht. Sonst stünde „software-factory ,“ im Text.
+  const text = (html: string) => html.replace(/<\/?(p|li|ul|ol|td|th|tr|table|thead|tbody|pre|blockquote|h[1-6]|hr|br)\b[^>]*>/g, " ").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  return GUIDES.flatMap((guide) => {
+    const r = renderGuide(guide);
+    if (!r) return [];
+    // Das HTML stammt aus renderMarkdown. Jede Überschrift trägt dort ein id-Attribut, das ist die Trennstelle.
+    const parts = r.html.split(/(?=<h[1-6] id=")/);
+    return parts.flatMap((part) => {
+      const h = part.match(/^<h[1-6] id="([^"]+)">([\s\S]*?)<\/h[1-6]>/);
+      const title = h ? text(h[2]) : guide.label;
+      const body = text(h ? part.slice(h[0].length) : part);
+      if (!body && !h) return [];
+      return [{ guide: guide.slug, label: guide.label, url: `${guideUrl(guide.slug)}${h ? `#${h[1]}` : ""}`, title, text: body }];
+    });
+  });
+}
+
+export function guidePage(slug: string): string | null {
+  const guide = GUIDES.find((g) => g.slug === slug);
+  if (!guide) return null;
+  const rendered = renderGuide(guide);
+  if (!rendered) return null;
+  const { html, title } = rendered;
   const nav = `<ul>${GUIDES.filter((g) => existsSync(join(FACTORY_DIR, g.file))).map((g) =>
     `<li><a href="/anleitungen${g.slug === "anleitungen" ? "" : `/${g.slug}`}"${g === guide ? ' class="on"' : ""}>${escHtml(g.label)}</a>${
       g === guide ? '<ul class="toc"></ul>' : ""}</li>`).join("")}</ul>`;

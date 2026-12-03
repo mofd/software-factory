@@ -4,6 +4,10 @@ Diese Seite sammelt alle Anleitungen für die tägliche Arbeit mit der Factory.
 Sie gilt für den Fork `mofd/software-factory`, Branch `with-multi-model`, Factory-Rechner `factory` (192.168.178.167).
 Das Dashboard zeigt diese Seite unter **Anleitungen**. Die Quelle ist `docs/anleitungen.md` im Repo.
 
+**Suchen:** Gib oben im Suchfeld ein oder mehrere Wörter ein. Die Taste `/` springt ins Suchfeld.
+Die Suche durchsucht alle Anleitungen. Ein Treffer enthält alle Wörter. Groß- und Kleinschreibung und Umlaute zählen nicht: „ruckfrage“ findet „Rückfrage“.
+Mit den Pfeiltasten wählst du einen Treffer, mit `Enter` öffnest du ihn. Die Seite markiert dann alle Fundstellen. `Esc` leert das Suchfeld.
+
 **So ist die Arbeit verteilt:**
 
 | Wer | Aufgabe |
