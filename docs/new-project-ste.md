@@ -246,6 +246,26 @@ If nothing occurs after two minutes, refer to Part D.
 
 ---
 
+## Part E: Stop the factory computer safely
+
+```bash
+ssh -t factory "sudo factory-shutdown"
+```
+
+1. Type the `sudo` password.
+2. The factory does not start new phases. The phases that run now (examination, build, acceptance) continue until they are complete. The factory records their results. Then the runner stops and the computer shuts down. This takes a maximum of `jobTimeoutMinutes` plus 15 minutes.
+3. You can close the terminal immediately. The computer continues to wait.
+
+| Command | Result |
+|---|---|
+| `ssh -t factory "sudo factory-shutdown --status"` | Shows the jobs that the script waits for. |
+| `ssh -t factory "sudo factory-shutdown --cancel"` | Stops the procedure. The factory continues its usual work. |
+| `ssh -t factory "sudo factory-shutdown --no-poweroff"` | Stops only the runner. The computer stays on (for maintenance). |
+
+When you start the computer again, the factory starts automatically. It continues each issue at its current status, for example `factory:approved` or `factory:accepting`.
+
+> **NOTE:** If the command `factory-shutdown` is not available, the factory computer has an old version. Then do this command: `ssh -t factory "sudo bash -c 'cd /opt/software-factory && git pull --ff-only && ./setup.sh'"`
+
 ## Part D: Troubleshooting
 
 | Problem | Check and repair |

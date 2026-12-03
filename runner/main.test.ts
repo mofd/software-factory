@@ -304,3 +304,15 @@ test("listIssues fällt bei einem GraphQL-Fehler auf die Suche zurück", async (
   for (const v of ["factory:review", "closed", "20"]) assert.ok(s.includes(v), v);
   fake.graphql = "";
 });
+
+test("Auslauf-Sperre: mit drain-Datei startet tick nichts Neues und fragt keine Issues ab", async () => {
+  const { tick } = await import("./main.ts");
+  const config = cfg({ repos: ["a/b"] });
+  writeFileSync(join(config.dataDir, "drain"), "");
+  fake.graphql = gqlAnswer(gqlIssue(6)); calls.length = 0;
+  await tick(config);
+  assert.ok(!calls.some((x) => x.cmd[0] === "gh"), "keine GitHub-Abfrage");
+  assert.ok(!calls.some((x) => x.cmd[0] === "docker" && x.cmd[1] === "run"), "kein Container gestartet");
+  assert.ok(calls.some((x) => x.cmd[0] === "docker" && x.cmd[1] === "ps"), "laufende Container werden weiter geprüft");
+  fake.graphql = "";
+});

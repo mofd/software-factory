@@ -116,6 +116,17 @@ factory-stats --tage 7   # letzte Woche
 
 Weil jede Aufgabe denselben Ablauf durchläuft, siehst du so, ob eine Änderung am Playbook, an den Skills oder am Modell etwas bringt: Laufzeit pro Aufgabe, Anteil Rückfragen, wie oft die Abnahme beim ersten Mal besteht.
 
+## Sicher herunterfahren
+
+```bash
+factory-shutdown                 # laufende Phasen fertig auswerten, dann Runner stoppen und ausschalten
+factory-shutdown --no-poweroff   # nur auslaufen lassen und Runner stoppen (Wartung)
+factory-shutdown --status        # worauf gewartet wird
+factory-shutdown --cancel        # abbrechen, Factory arbeitet weiter
+```
+
+Die Factory startet keine neuen Phasen mehr, bringt die laufenden zu Ende und schaltet dann ab (spätestens nach `jobTimeoutMinutes` plus 15 Minuten). Nach dem Hochfahren macht sie bei den Issues dort weiter, wo sie stehen. Das Warten läuft vom Terminal gelöst, ein SSH-Abbruch stört es nicht. Verlauf: `/var/log/factory-shutdown.log`.
+
 ## Das Ziel-Repo
 
 Die Factory liest `.factory/setup.json` im Ziel-Repo:

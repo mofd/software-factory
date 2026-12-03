@@ -817,6 +817,7 @@ async function tickRepo(cfg: Config, repo: string, containers: Container[], slot
   await syncPreviews(cfg, repo, issues).catch((e) => log("preview:error", { repo, error: String(e) }));
 }
 
+let draining = false;
 async function tick(cfg: Config) {
   let containers = await listContainers();
 
@@ -837,7 +838,16 @@ async function tick(cfg: Config) {
   }
   containers = (await listContainers()).filter((c) => c.running);
   const improving = await improveRunning(cfg);
-  const slots = { free: cfg.maxParallel - containers.length - (improving ? 1 : 0) };
+
+  // Auslaufen (factory-shutdown): laufende Phasen fertig auswerten, aber nichts Neues starten
+  if (existsSync(join(cfg.dataDir, "drain"))) {
+    if (!draining) log("runner:draining", { running: containers.map((c) => `${c.repo}#${c.issue}/${c.phase}`), improving });
+    draining = true;
+    return;
+  }
+  if (draining) log("runner:resumed", {});
+  draining = false;
+  const slots ={ free: cfg.maxParallel - containers.length - (improving ? 1 : 0) };
 
   // Ein fehlerhaftes Repo darf die anderen nicht blockieren
   for (const repo of cfg.repos) {

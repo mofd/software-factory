@@ -238,6 +238,26 @@ Die Tickets (Sub-Issues) bekommen **kein** Label `factory`. Sie werden zusammen 
 
 ---
 
+## Teil E: Factory-Rechner sicher ausschalten
+
+```bash
+ssh -t factory "sudo factory-shutdown"
+```
+
+1. Gib das `sudo`-Passwort ein.
+2. Die Factory startet keine neuen Phasen mehr. Laufende Phasen (Prüfung, Bau, Abnahme) laufen zu Ende und werden ausgewertet. Danach stoppt der Runner und der Rechner schaltet sich aus. Das dauert höchstens `jobTimeoutMinutes` plus 15 Minuten.
+3. Du kannst das Terminal sofort schließen. Das Warten läuft auf dem Rechner weiter.
+
+| Befehl | Wirkung |
+|---|---|
+| `ssh -t factory "sudo factory-shutdown --status"` | zeigt, worauf gewartet wird |
+| `ssh -t factory "sudo factory-shutdown --cancel"` | bricht ab, die Factory arbeitet normal weiter |
+| `ssh -t factory "sudo factory-shutdown --no-poweroff"` | stoppt nur den Runner, der Rechner bleibt an (Wartung) |
+
+Nach dem Einschalten startet die Factory von selbst. Issues, die zum Beispiel auf `factory:approved` oder `factory:accepting` stehen, macht sie dort weiter.
+
+> Fehlt der Befehl `factory-shutdown`, ist der Factory-Rechner auf einem älteren Stand. Dann `ssh -t factory "sudo bash -c 'cd /opt/software-factory && git pull --ff-only && ./setup.sh'"` ausführen.
+
 ## Teil D: Wenn etwas hakt
 
 | Problem | Prüfen / Lösung |

@@ -258,6 +258,17 @@ factory-rollout
 
 > Damit Verbesserungs-PRs bei dir landen, brauchst du eine eigene Kopie: Hast du auf dem Server deinen Fork geklont (Tipp in Schritt 3), trägt `add-repo.sh` ihn automatisch als `factoryRepo` ein. Sonst kannst du ihn später in `/etc/software-factory/config.json` eintragen.
 
+**Sicher herunterfahren:** Willst du den Server ausschalten oder warten, ohne einen laufenden Auftrag abzuwürgen:
+
+```bash
+factory-shutdown                 # laufende Phasen fertig, dann Runner stoppen und ausschalten
+factory-shutdown --no-poweroff   # nur Runner stoppen, Server bleibt an
+factory-shutdown --status        # worauf gewartet wird
+factory-shutdown --cancel        # abbrechen
+```
+
+Neue Phasen startet die Factory dann nicht mehr. Nach dem Neustart macht sie dort weiter, wo die Issues stehen.
+
 ## 12. Einstellungen
 
 Die Konfiguration liegt in `/etc/software-factory/config.json`. Die wichtigsten Werte:
