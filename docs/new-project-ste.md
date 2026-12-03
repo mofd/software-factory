@@ -96,6 +96,8 @@ Then start the Claude Code session again. The session then finds the skills.
    ```
    The result must show `briefing.md`, `stack.md` and `setup.json`. If the folder is empty, wait a short time. Then do `git pull`.
 
+> **NOTE:** If you have your own template, use it in step 2. Replace `AlexPEClub/factory-template` with the name of your template. To make a template, read section 2.1 in [anleitungen.md](anleitungen.md#21-eigenes-template-anlegen) (German).
+
 > **NOTE:** The script `scripts/new-project.sh` does steps B1 and B2 together. On this factory computer, the script does not work. The reason is that `sudo` asks for a password. Do steps B1 and B2 instead.
 
 ### B2. Connect the project to the factory

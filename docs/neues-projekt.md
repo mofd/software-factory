@@ -94,6 +94,8 @@ Starte danach laufende Claude-Code-Sitzungen neu. Erst dann erkennen sie die Ski
    Erwartet: unter anderem `briefing.md`, `stack.md` und `setup.json`.
 6. Wenn der Ordner leer ist, warte 10 Sekunden und führ `git pull` aus.
 
+> Wenn du ein eigenes Template hast, ersetze in Schritt 2 `AlexPEClub/factory-template` durch dein Template. Wie du ein Template anlegst, steht in [Anleitungen, Abschnitt 2.1](anleitungen.md#21-eigenes-template-anlegen).
+
 > `scripts/new-project.sh` erledigt B1 und B2 in einem Schritt. Auf diesem Factory-Rechner scheitert das Skript, weil `sudo` ein Passwort verlangt. Führ B1 und B2 deshalb einzeln aus.
 
 ### B2. Projekt an die Factory anbinden

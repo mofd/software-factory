@@ -18,6 +18,7 @@ Das Dashboard zeigt diese Seite unter **Anleitungen**. Die Quelle ist `docs/anle
 |---|---|
 | sehen, was die Factory gerade tut | [1. Dashboard öffnen und lesen](#1-dashboard-öffnen-und-lesen) |
 | ein neues Projekt anlegen | [2. Neues Projekt anlegen](#2-neues-projekt-anlegen) |
+| eine eigene Projekt-Vorlage anlegen | [2.1 Eigenes Template anlegen](#21-eigenes-template-anlegen) |
 | der Factory eine Aufgabe geben | [3. Aufgabe an die Factory geben](#3-aufgabe-an-die-factory-geben) |
 | eine Rückfrage beantworten | [4. Rückfrage beantworten](#4-rückfrage-beantworten) |
 | einen fertigen PR prüfen | [5. PR prüfen, ändern lassen oder mergen](#5-pr-prüfen-ändern-lassen-oder-mergen) |
@@ -78,6 +79,65 @@ Kurzfassung:
 3. Gib das Repo im Job-Token frei: https://github.com/settings/personal-access-tokens → `factory-jobs` → **Edit** → **Repository access** → Repo hinzufügen → **Update**.
 4. Klone das Repo, schreib `docs/briefing.md` und führ in Claude Code `/init` und `/setup-matt-pocock-skills` aus.
 5. Committe und pushe.
+
+
+### 2.1 Eigenes Template anlegen
+
+Ein Template ist ein GitHub-Repo mit der Einstellung „Template repository“. `AlexPEClub/factory-template` ist so ein Repo.
+Mit einem eigenen Template legst du die festen Vorgaben für deinen Stack einmal fest. Jedes neue Projekt startet dann mit diesen Vorgaben.
+Auf dem Factory-Rechner änderst du dafür nichts.
+
+1. Leg eine Kopie der Standard-Vorlage an. Ersetze `VORLAGE` durch einen Namen, zum Beispiel `factory-template-nextjs`:
+   ```bash
+   gh repo create mofd/VORLAGE --private --template AlexPEClub/factory-template --clone
+   ```
+2. Wechsle in den Ordner:
+   ```bash
+   cd VORLAGE
+   ```
+3. Trag die festen Vorgaben ein. Die Tabelle unten zeigt, welche Dateien sich lohnen.
+4. Committe und pushe:
+   ```bash
+   git add -A && git commit -m "Vorgaben für das Template" && git push
+   ```
+5. Markiere das Repo als Template:
+   ```bash
+   gh repo edit mofd/VORLAGE --template
+   ```
+6. Prüf das Ergebnis:
+   ```bash
+   gh repo view mofd/VORLAGE --json isTemplate --jq .isTemplate
+   ```
+   Erwartet: `true`.
+
+Statt Schritt 5 geht auch die Weboberfläche: Öffne `https://github.com/mofd/VORLAGE/settings` und setz unter **General** den Haken bei **Template repository**.
+
+Du kannst auch ein fertig eingerichtetes Projekt als Ausgangspunkt nehmen. Leg dann eine Kopie an, entferne alles Projektspezifische und führ Schritt 5 aus.
+
+**Diese Dateien lohnen sich im Template:**
+
+| Datei | Inhalt | Spart |
+|---|---|---|
+| `.factory/setup.json` | `install`, `preview` und `checks` für deinen Stack | die Prüfung in [B4](neues-projekt.md#b4-projekt-mit-init-einrichten) |
+| Lockdatei, zum Beispiel `package-lock.json` | feste Versionen der Abhängigkeiten | Fehler in `factory-verify` |
+| `.factory/Dockerfile` | Laufzeit, die das Job-Image nicht hat, zum Beispiel Java | die Einrichtung in B4 |
+| `docs/stack.md`, `docs/design-system.md` | deine festen Regeln für Technik und Gestaltung | Fragen bei `/init` |
+| `docs/agents/*` und der Abschnitt `## Agent skills` in `CLAUDE.md` | Einstellungen der Pocock-Skills mit `factory` als `ready-for-agent` | [B5](neues-projekt.md#b5-matt-pococks-skills-im-projekt-einrichten) |
+| `CODING_STANDARDS.md` | Regeln für das Code-Review | [B6](neues-projekt.md#b6-optional-coding-standards) |
+
+**Diese Dateien bleiben im Template leer:** `docs/briefing.md`, `docs/PRD.md` und `features/INDEX.md`. Sie beschreiben das einzelne Projekt. `/init` füllt sie für jedes Projekt neu.
+
+### 2.2 Projekt aus dem eigenen Template anlegen
+
+1. Leg das Repo aus deinem Template an:
+   ```bash
+   gh repo create mofd/NAME --private --template mofd/VORLAGE
+   ```
+2. Mach weiter mit [B1, Schritt 3](neues-projekt.md#b1-repo-aus-der-vorlage-anlegen) der Projekt-Anleitung.
+3. Führ `/init` wie gewohnt aus. Prüf danach, ob deine Vorgaben aus dem Template noch stimmen.
+4. Wenn das Template schon `docs/agents/*` enthält, prüf in B5 nur das Ergebnis.
+
+Ein privates Template funktioniert für dein eigenes Konto ohne weitere Einstellung.
 
 ---
 
