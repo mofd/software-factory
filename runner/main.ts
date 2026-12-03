@@ -894,6 +894,15 @@ export async function handleDashboard(req: Request, cfgNow: Config | null = dash
     if (dash.snapshot) dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, updateCheck: result, updatePending: result.result === "ausstehend" ? result.to ?? null : dash.snapshot.runner.updatePending } };
     return jsonResponse(result);
   }
+  if (path === "/api/shutdown" || path === "/api/shutdown-cancel") {
+    const rejected = actionRejection(req);
+    if (rejected) {
+      log("dashboard:rejected", { path, reason: rejected });
+      return jsonResponse({ error: `Nicht erlaubt: ${rejected}` }, 403);
+    }
+    if (!cfgNow) return jsonResponse({ error: "Der Runner startet gerade. Versuch es gleich noch einmal." }, 409);
+    return path === "/api/shutdown" ? startShutdown(cfgNow) : cancelShutdown(cfgNow);
+  }
   if (path === "/anleitungen/suche.json" && req.method === "GET") return jsonResponse(guideSections());
   if ((path === "/anleitungen" || path.startsWith("/anleitungen/")) && req.method === "GET") {
     const page = guidePage(path.slice("/anleitungen".length).replace(/^\//, "") || "anleitungen");
@@ -904,6 +913,45 @@ export async function handleDashboard(req: Request, cfgNow: Config | null = dash
     return new Response(readFileSync(dashboardPage()), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   }
   return new Response("Nicht gefunden", { status: 404 });
+}
+
+// ---------- Herunterfahren aus dem Dashboard ----------
+// Der Runner ruft scripts/factory-shutdown.sh auf, denselben Weg wie der Befehl factory-shutdown.
+// Das Skript läuft per systemd-run als eigene Einheit, weil es den Runner-Dienst stoppt. Als Kindprozess des
+// Runners würde systemd es dabei mit beenden. Der feste Einheitenname verhindert einen zweiten Start.
+
+const SHUTDOWN_UNIT = "factory-shutdown";
+const shutdownScript = () => join(FACTORY_DIR, "scripts", "factory-shutdown.sh");
+
+function setSnapshotDraining(draining: string | null) {
+  if (dash.snapshot) dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, draining } };
+}
+
+export async function startShutdown(cfg: Config): Promise<Response> {
+  if (existsSync(join(cfg.dataDir, "drain"))) return jsonResponse({ result: "läuft bereits" });
+  try {
+    await run(["systemd-run", "--unit", SHUTDOWN_UNIT, "--collect", "--quiet", "/bin/bash", shutdownScript(), "--foreground"]);
+  } catch (e) {
+    const error = redact(String(e)).slice(0, 300);
+    log("shutdown:error", { via: "dashboard", error });
+    return jsonResponse({ error: `Herunterfahren nicht gestartet: ${error}` }, 500);
+  }
+  log("shutdown:requested", { via: "dashboard" });
+  setSnapshotDraining("shutdown");
+  return jsonResponse({ result: "gestartet" });
+}
+
+export async function cancelShutdown(cfg: Config): Promise<Response> {
+  try {
+    await run(["/bin/bash", shutdownScript(), "--cancel"]);
+  } catch (e) {
+    const error = redact(String(e)).slice(0, 300);
+    log("shutdown:error", { via: "dashboard", error });
+    return jsonResponse({ error: `Abbrechen fehlgeschlagen: ${error}` }, 500);
+  }
+  log("shutdown:cancelled", { via: "dashboard" });
+  setSnapshotDraining(existsSync(join(cfg.dataDir, "update-pending")) ? "update" : null);
+  return jsonResponse({ result: "abgebrochen" });
 }
 
 // Anleitungen: Der Runner zeigt nur diese Dateien. Die Liste schützt davor, beliebige Dateien vom Server auszuliefern.

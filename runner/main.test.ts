@@ -565,3 +565,33 @@ test("Anleitungen: Suchindex enthält jeden Abschnitt mit Link, Titel und Text",
   assert.ok(sections.some((s) => s.guide === "neues-projekt" && s.url === "/anleitungen/neues-projekt#b2a-repo-im-job-token-freigeben"));
   assert.ok(sections.every((s) => s.title && s.url.startsWith("/anleitungen")));
 });
+
+// ---------- Dashboard: Herunterfahren per Button ----------
+
+test("Dashboard-Herunterfahren: startet factory-shutdown als eigene systemd-Einheit, nur mit Header", async () => {
+  const config = cfg({ repos: ["a/b"] });
+  const req = (path: string, headers: Record<string, string> = {}) =>
+    new Request(`http://dash.local:4000${path}`, { headers: { host: "dash.local:4000", ...headers } });
+  calls.length = 0;
+  assert.equal((await handleDashboard(req("/api/shutdown"), config)).status, 403, "ohne Header");
+  assert.equal((await handleDashboard(req("/api/shutdown", { "x-factory-action": "1", "sec-fetch-site": "cross-site" }), config)).status, 403);
+  assert.ok(!calls.some((x) => x.cmd[0] === "systemd-run"), "abgelehnte Aufrufe starten nichts");
+
+  const res = await handleDashboard(req("/api/shutdown", { "x-factory-action": "1", "sec-fetch-site": "same-origin" }), config);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).result, "gestartet");
+  const start = calls.find((x) => x.cmd[0] === "systemd-run")!.cmd;
+  assert.deepEqual(start.slice(0, 6), ["systemd-run", "--unit", "factory-shutdown", "--collect", "--quiet", "/bin/bash"]);
+  assert.ok(start.join(" ").endsWith("scripts/factory-shutdown.sh --foreground"));
+
+  // Läuft das Auslaufen schon (drain-Datei), startet der Button nichts Zweites
+  writeFileSync(join(config.dataDir, "drain"), "");
+  calls.length = 0;
+  const again = await handleDashboard(req("/api/shutdown", { "x-factory-action": "1" }), config);
+  assert.equal((await again.json()).result, "läuft bereits");
+  assert.ok(!calls.some((x) => x.cmd[0] === "systemd-run"));
+
+  const cancel = await handleDashboard(req("/api/shutdown-cancel", { "x-factory-action": "1" }), config);
+  assert.equal((await cancel.json()).result, "abgebrochen");
+  assert.ok(calls.some((x) => x.cmd.join(" ").endsWith("scripts/factory-shutdown.sh --cancel")));
+});

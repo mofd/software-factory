@@ -382,6 +382,17 @@ Der Verbesserungs-Lauf wertet alle bisherigen Läufe aus. Er schlägt Änderunge
 
 ## 11. Factory-Rechner ausschalten
 
+**Im Dashboard:**
+
+1. Öffne das Dashboard.
+2. Klick unter **System** auf den roten Button **Factory herunterfahren**.
+3. Bestätige die Rückfrage mit **OK**.
+4. Lies den Zustand unter dem Button. Er zeigt, auf wie viele laufende Phasen der Rechner noch wartet.
+
+Bis der Rechner ausgeschaltet ist, kannst du mit **Herunterfahren abbrechen** abbrechen. Die Factory arbeitet dann normal weiter.
+
+**Im Terminal:**
+
 1. Starte das sichere Herunterfahren:
    ```bash
    ssh -t factory "sudo factory-shutdown"

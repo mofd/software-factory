@@ -67,6 +67,8 @@
   .action button { font: inherit; padding: 4px 12px; border: 1px solid var(--accent); background: transparent; color: var(--text); border-radius: 6px; cursor: pointer; }
   .action button:disabled { opacity: .5; cursor: default; }
   .action span { color: var(--muted); }
+  .action button.danger { border-color: var(--bad); background: var(--bad); color: #fff; font-weight: 600; }
+  .action button.danger:hover:not(:disabled) { filter: brightness(1.1); }
 </style>
 </head>
 <body>
@@ -113,6 +115,7 @@
       <h2>System</h2>
       <div id="system"></div>
       <div class="action"><button id="update-btn" type="button">Jetzt nach Updates suchen</button><span id="update-result"></span></div>
+      <div class="action"><button id="shutdown-btn" type="button" class="danger">Factory herunterfahren</button><span id="shutdown-result"></span></div>
     </section>
   </div>
 </main>
@@ -136,7 +139,7 @@ const RESULT = {
   unresolved: ["Abnahme nicht bestanden", "b-bad"], failed: ["Fehlgeschlagen", "b-bad"],
 };
 
-let data = null, range = "tage7", checking = false;
+let data = null, range = "tage7", checking = false, shuttingBusy = false, shutdownError = "";
 
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
@@ -284,9 +287,49 @@ async function checkUpdate() {
 }
 document.getElementById("update-btn").addEventListener("click", checkUpdate);
 
+// Herunterfahren: derselbe Ablauf wie factory-shutdown. Laufende Phasen enden zuerst, dann schaltet sich der Rechner aus.
+function renderShutdown(d) {
+  const btn = document.getElementById("shutdown-btn");
+  const active = d.runner.draining === "shutdown";
+  btn.disabled = shuttingBusy;
+  btn.className = active ? "" : "danger";
+  btn.textContent = shuttingBusy ? "Bitte warten …" : active ? "Herunterfahren abbrechen" : "Factory herunterfahren";
+  fill("shutdown-result", shutdownError ? `Fehler: ${shutdownError}`
+    : active ? `Fährt herunter: keine neuen Phasen. ${d.jobs.length ? `Wartet auf ${d.jobs.length} laufende ${d.jobs.length === 1 ? "Phase" : "Phasen"}.` : "Keine Phase läuft mehr, der Rechner schaltet sich gleich aus."}`
+    : "Laufende Phasen enden zuerst. Danach schaltet sich der Rechner aus.");
+}
+
+async function shutdownAction() {
+  if (!data) return;
+  const active = data.runner.draining === "shutdown";
+  if (!active) {
+    const n = data.jobs.length;
+    const ok = confirm("Factory herunterfahren?\n\n"
+      + "Die Factory startet keine neuen Phasen mehr. "
+      + (n ? `${n} laufende ${n === 1 ? "Phase läuft" : "Phasen laufen"} zu Ende. ` : "")
+      + "Danach stoppt der Runner, und der Rechner schaltet sich aus.\n\n"
+      + "Den Rechner musst du danach von Hand wieder einschalten. Bis zum Ausschalten kannst du hier abbrechen.");
+    if (!ok) return;
+  }
+  shuttingBusy = true; shutdownError = ""; render();
+  try {
+    // GET mit eigenem Header, aus demselben Grund wie beim Update-Button
+    const res = await fetch(active ? "api/shutdown-cancel" : "api/shutdown", { headers: { "X-Factory-Action": "1" }, cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+    data.runner.draining = active ? (data.runner.updatePending ? "update" : null) : "shutdown";
+    await load();
+  } catch (e) {
+    shutdownError = String(e.message || e);
+  } finally {
+    shuttingBusy = false; render();
+  }
+}
+document.getElementById("shutdown-btn").addEventListener("click", shutdownAction);
+
 function render() {
   if (!data) return;
-  renderUpdate(data);
+  renderUpdate(data); renderShutdown(data);
   renderHeader(data); renderJobs(data); renderIssues(data); renderKpis(data); renderRecent(data); renderPreviews(data); renderSystem(data);
 }
 
