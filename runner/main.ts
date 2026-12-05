@@ -39,6 +39,8 @@ export type Config = {
   autoUpdate?: { everyMinutes: number };
   /** Web-Dashboard. Mit preview über Caddy auf Port 4000 (gleiches Passwort), sonst nur lokal auf 127.0.0.1:5000. false = aus */
   dashboard?: false | Record<string, never>;
+  /** Laptop ohne Netzteil: Unter diesem Ladestand fährt die Factory von selbst herunter. 0 = aus. Standard: 10 */
+  batteryShutdownPercent?: number;
 };
 
 type Comment = { author: { login: string } | null; body: string; createdAt: string };
@@ -103,7 +105,11 @@ export function loadConfig(path = CONFIG_PATH): Config {
     c.autoUpdate = { everyMinutes: 15, ...c.autoUpdate };
     if (typeof c.autoUpdate.everyMinutes !== "number" || c.autoUpdate.everyMinutes < 5) throw new Error("autoUpdate.everyMinutes muss eine Zahl ab 5 sein");
   }
+  if (c.batteryShutdownPercent !== undefined && (typeof c.batteryShutdownPercent !== "number" || c.batteryShutdownPercent < 0 || c.batteryShutdownPercent > 50)) {
+    throw new Error("batteryShutdownPercent muss eine Zahl von 0 bis 50 sein (0 = aus)");
+  }
   return {
+    batteryShutdownPercent: 10,
     label: "factory", maxParallel: 2, model: "opus", workflow: "starter-kit", pollSeconds: 60,
     jobTimeoutMinutes: 90, image: "software-factory-job:latest", dataDir: "/var/lib/software-factory",
     containerMemory: "3g", maxReworks: 2, ...c,
@@ -791,6 +797,7 @@ export type DashboardSnapshot = {
     updateCheck: UpdateCheckResult | null;
     shutdown: ShutdownInfo | null;
     battery: Battery | null;
+    batteryShutdown: { percent: number; forcePercent: number; triggered: boolean };
     maxParallel: number; workflow: string; model: string; models: Config["models"]; pollSeconds: number; jobTimeoutMinutes: number;
     jobToken: string; improveToken: string; tokenWarnings: string[];
   };
@@ -868,6 +875,7 @@ export function buildSnapshot(cfg: Config, parts: {
       updateCheck: lastUpdateResult,
       shutdown: shutdownInfo(cfg),
       battery: readBattery(),
+      batteryShutdown: { ...batteryLimits(cfg), triggered: batteryGuardState.started },
       maxParallel: cfg.maxParallel, workflow: cfg.workflow, model: cfg.model, models: cfg.models,
       pollSeconds: cfg.pollSeconds, jobTimeoutMinutes: cfg.jobTimeoutMinutes,
       jobToken: tokenSource("job"), improveToken: tokenSource("improve"), tokenWarnings: dash.tokenWarnings,
@@ -998,16 +1006,16 @@ function setSnapshotDraining(draining: string | null) {
   dash.snapshot = { ...dash.snapshot, runner: { ...dash.snapshot.runner, draining, shutdown: cfg ? shutdownInfo(cfg) : null } };
 }
 
-export async function startShutdown(cfg: Config): Promise<Response> {
+export async function startShutdown(cfg: Config, via: "dashboard" | "battery" = "dashboard"): Promise<Response> {
   if (existsSync(join(cfg.dataDir, "drain"))) return jsonResponse({ result: "läuft bereits" });
   try {
     await run(["systemd-run", "--unit", SHUTDOWN_UNIT, "--collect", "--quiet", "/bin/bash", shutdownScript(), "--foreground"]);
   } catch (e) {
     const error = redact(String(e)).slice(0, 300);
-    log("shutdown:error", { via: "dashboard", error });
+    log("shutdown:error", { via, error });
     return jsonResponse({ error: `Herunterfahren nicht gestartet: ${error}` }, 500);
   }
-  log("shutdown:requested", { via: "dashboard" });
+  log("shutdown:requested", { via });
   setSnapshotDraining("shutdown");
   return jsonResponse({ result: "gestartet" });
 }
@@ -1023,6 +1031,47 @@ export async function cancelShutdown(cfg: Config): Promise<Response> {
   log("shutdown:cancelled", { via: "dashboard" });
   setSnapshotDraining(existsSync(join(cfg.dataDir, "update-pending")) ? "update" : null);
   return jsonResponse({ result: "abgebrochen" });
+}
+
+// ---------- Akku-Schutz ----------
+// Ein leerer Akku schaltet den Laptop hart aus. Darum fährt die Factory vorher selbst herunter, in zwei Stufen:
+// 1. Unter batteryShutdownPercent: normales factory-shutdown, laufende Phasen enden zuerst.
+// 2. Unter der halben Schwelle: nicht mehr warten. Das Auslaufen kann länger dauern (jobTimeoutMinutes), als der Akku reicht.
+// Die Prüfung läuft in einem eigenen Takt, damit eine lange Abfragerunde sie nicht aufhält.
+
+const BATTERY_CHECK_MS = 30_000;
+export const batteryGuardState = { low: 0, critical: 0, started: false, forced: false };
+
+export function batteryLimits(cfg: Config) {
+  const percent = cfg.batteryShutdownPercent ?? 10;
+  return { percent, forcePercent: Math.ceil(percent / 2) };
+}
+
+export async function batteryGuard(cfg: Config, battery = readBattery()): Promise<void> {
+  const state = batteryGuardState;
+  const { percent, forcePercent } = batteryLimits(cfg);
+  const onBattery = !!battery && (battery.status === "Discharging" || battery.acOnline === false);
+  // Netzteil dran oder Akku erholt: wieder scharf stellen
+  if (!percent || !onBattery || battery!.percent >= percent) {
+    Object.assign(state, { low: 0, critical: 0, started: false, forced: false });
+    return;
+  }
+  // Zwei Messungen in Folge, damit ein einzelner Fehlwert den Rechner nicht ausschaltet
+  state.low++;
+  state.critical = battery!.percent < forcePercent ? state.critical + 1 : 0;
+
+  if (state.critical >= 2 && !state.forced) {
+    log("battery:poweroff", { percent: battery!.percent, limit: forcePercent });
+    await run(["systemd-run", "--unit", `${SHUTDOWN_UNIT}-now`, "--collect", "--quiet", "/bin/bash", shutdownScript(), "--now"]);
+    state.forced = state.started = true;
+    return;
+  }
+  // Nur einmal auslösen: Bricht der Mensch ab, startet die erste Stufe nicht erneut
+  if (state.low >= 2 && !state.started) {
+    log("battery:shutdown", { percent: battery!.percent, limit: percent });
+    const res = await startShutdown(cfg, "battery");
+    state.started = res.ok;
+  }
 }
 
 // Anleitungen: Der Runner zeigt nur diese Dateien. Die Liste schützt davor, beliebige Dateien vom Server auszuliefern.
@@ -1394,6 +1443,8 @@ async function main() {
   });
   dashboardCfg = cfg;
   await startDashboard(cfg).catch((e) => log("dashboard:error", { error: String(e) }));
+  const guard = () => batteryGuard(dashboardCfg ?? cfg).catch((e) => log("battery:error", { error: redact(String(e)) }));
+  if (!once) setInterval(guard, BATTERY_CHECK_MS);
   let tokensCheckedFor = "";
   while (true) {
     try {

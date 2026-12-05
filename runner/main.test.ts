@@ -643,3 +643,49 @@ test("Batterie: Ladung (µAh) oder Energie (µWh), Restzeit, Akku-Zustand; ohne 
   assert.equal(b.cycles, null, "0 Zyklen heißt: unbekannt");
   assert.equal(readBattery(join(dir, "fehlt")), null, "Ordner fehlt (Server ohne /sys)");
 });
+
+// ---------- Akku-Schutz ----------
+
+import { batteryGuard, batteryGuardState, type Battery } from "./main.ts";
+
+test("Akku-Schutz: erst factory-shutdown, bei halber Schwelle sofort aus; Netzteil stellt zurück", async () => {
+  const config = cfg({ repos: ["a/b"] });
+  const bat = (percent: number, acOnline = false): Battery =>
+    ({ percent, status: acOnline ? "Charging" : "Discharging", acOnline, minutesLeft: null, healthPercent: null, cycles: null });
+  const reset = () => Object.assign(batteryGuardState, { low: 0, critical: 0, started: false, forced: false });
+  const started = () => calls.filter((x) => x.cmd[0] === "systemd-run").map((x) => x.cmd.at(-1));
+  reset();
+  calls.length = 0;
+
+  for (const b of [bat(10), bat(10), bat(3, true), bat(3, true), null]) await batteryGuard(config, b);
+  assert.deepEqual(started(), [], "ab 10 %, am Netzteil oder ohne Akku passiert nichts");
+  await batteryGuard(config, bat(9));
+  assert.deepEqual(started(), [], "eine einzelne Messung reicht nicht");
+  await batteryGuard(config, bat(9));
+  assert.deepEqual(started(), ["--foreground"]);
+  await batteryGuard(config, bat(8));
+  assert.deepEqual(started(), ["--foreground"], "nur einmal, auch nach einem Abbruch durch den Menschen");
+
+  await batteryGuard(config, bat(4));
+  await batteryGuard(config, bat(4));
+  await batteryGuard(config, bat(4));
+  assert.deepEqual(started(), ["--foreground", "--now"]);
+
+  await batteryGuard(config, bat(4, true));
+  assert.equal(batteryGuardState.started, false, "Netzteil stellt den Schutz wieder scharf");
+
+  calls.length = 0;
+  for (const b of [bat(2), bat(2)]) await batteryGuard({ ...config, batteryShutdownPercent: 0 }, b);
+  assert.deepEqual(started(), [], "0 schaltet den Schutz ab");
+  reset();
+});
+
+test("Akku-Schutz: Schwelle wird beim Laden geprüft, Standard ist 10 %", () => {
+  const path = join(tmp(), "config.json");
+  writeFileSync(path, "{}");
+  assert.equal(loadConfig(path).batteryShutdownPercent, 10);
+  for (const bad of [-1, 51, "10"]) {
+    writeFileSync(path, JSON.stringify({ batteryShutdownPercent: bad }));
+    assert.throws(() => loadConfig(path), /batteryShutdownPercent/);
+  }
+});

@@ -267,7 +267,8 @@ function batteryText(b) {
   return parts.join(" · ");
 }
 // Ohne Netzteil geht der Rechner aus, wenn der Akku leer ist. Laufende Phasen enden dann als Fehlschlag.
-function batteryWarnings(b) {
+function batteryWarnings(b, guard) {
+  if (guard?.triggered) return [`Akku-Schutz: Der Akku steht bei ${b?.percent ?? "?"} %. Die Factory fährt herunter. Schließ das Netzteil an.`];
   if (!b || b.status !== "Discharging") return [];
   if (b.percent <= 20) return [`Akku fast leer (${b.percent} %). Schließ das Netzteil an oder fahr die Factory herunter.`];
   return [`Der Factory-Rechner läuft ohne Netzteil (${b.percent} %). Schließ das Netzteil an, damit laufende Phasen nicht abbrechen.`];
@@ -286,10 +287,13 @@ function renderSystem(d) {
     ["GitHub-Zugang", `Jobs: ${r.jobToken} · Verbesserung: ${r.improveToken}`],
     ["Runner läuft", `seit ${time(r.startedAt)}`],
     ...(r.battery ? [["Batterie", batteryText(r.battery)]] : []),
+    ...(r.battery && r.batteryShutdown ? [["Akku-Schutz", r.batteryShutdown.percent
+      ? `an: ohne Netzteil unter ${r.batteryShutdown.percent} % herunterfahren, unter ${r.batteryShutdown.forcePercent} % sofort ausschalten`
+      : "aus"]] : []),
   ];
   fill("system", el("dl", {}, items.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])),
     ...r.tokenWarnings.map((w) => el("div", { class: "warnbox" }, w)),
-    ...batteryWarnings(r.battery).map((w) => el("div", { class: "warnbox" }, w)));
+    ...batteryWarnings(r.battery, r.batteryShutdown).map((w) => el("div", { class: "warnbox" }, w)));
 }
 
 // Ergebnis der letzten Update-Prüfung als Satz. Die Regeln sind dieselben wie beim automatischen Update.

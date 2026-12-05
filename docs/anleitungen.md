@@ -58,7 +58,7 @@ Das Dashboard aktualisiert sich alle 10 Sekunden. Es zeigt diese Bereiche:
 | Vorschauen | Links auf die laufenden Vorschauen der PRs |
 | System | Version, Modelle, Selbst-Update, GitHub-Zugang, Batterie und Warnungen |
 
-Die Zeile **Batterie** zeigt Ladestand, Netzteil, Restzeit und den Zustand des Akkus. Der Factory-Rechner ist ein Laptop. Wenn er ohne Netzteil läuft, steht unter **System** ein gelber Hinweis. Schließ dann das Netzteil an. Sonst geht der Rechner aus, wenn der Akku leer ist, und laufende Phasen brechen ab.
+Die Zeile **Batterie** zeigt Ladestand, Netzteil, Restzeit und den Zustand des Akkus. Der Factory-Rechner ist ein Laptop. Wenn er ohne Netzteil läuft, steht unter **System** ein gelber Hinweis. Schließ dann das Netzteil an. Sonst fährt der Akku-Schutz die Factory herunter (siehe [Abschnitt 11](#11-factory-rechner-ausschalten)).
 
 Wenn unter **System** ein anderer gelber Kasten steht, gibt es ein Problem mit einem Token. Lies dann [6. GitHub-Tokens für die Container anlegen](#6-github-tokens-für-die-container-anlegen).
 
@@ -413,6 +413,15 @@ Die Factory startet keine neuen Phasen mehr. Sie lässt die laufenden Phasen fer
 | `ssh -t factory "sudo factory-shutdown --status"` | zeigt, worauf der Rechner wartet |
 | `ssh -t factory "sudo factory-shutdown --cancel"` | bricht ab, die Factory arbeitet normal weiter |
 | `ssh -t factory "sudo factory-shutdown --no-poweroff"` | stoppt nur den Runner, der Rechner bleibt an |
+
+**Automatisch bei leerem Akku:** Ohne Netzteil schützt sich der Factory-Rechner selbst.
+
+| Ladestand | Was passiert |
+|---|---|
+| unter 10 % | Die Factory fährt herunter wie beim roten Button. |
+| unter 5 % | Der Rechner schaltet sofort aus. Laufende Phasen brechen ab. |
+
+Schließ das Netzteil an, bevor du den Rechner wieder einschaltest. Sonst schaltet er sich nach etwa einer Minute erneut aus.
 
 Nach dem Einschalten startet die Factory von selbst. Sie macht jedes Issue an seinem Status weiter. Mehr dazu steht in [Teil E der Projekt-Anleitung](neues-projekt.md#teil-e-factory-rechner-sicher-ausschalten).
 
