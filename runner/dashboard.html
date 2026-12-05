@@ -23,7 +23,7 @@
   header h1 { font-size: 18px; margin: 0; display: flex; gap: 14px; align-items: baseline; }
   header h1 .help { font-size: 13px; font-weight: normal; color: var(--accent); text-decoration: none; border: 1px solid var(--accent); border-radius: 6px; padding: 1px 8px; }
   header .meta { color: var(--muted); font-size: 13px; }
-  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 20px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
   section h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 10px; align-items: baseline; }
   section h2 small { color: var(--muted); font-weight: normal; }
@@ -34,6 +34,8 @@
   #system-bereich { scroll-margin-top: 16px; }
   #system-bereich.hinweis { animation: hinweis 1.6s ease-out; }
   @keyframes hinweis { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  /* Ohne min-width: 0 zieht eine breite Tabelle die ganze Seite auf, statt in ihrem Bereich zu scrollen */
+  .grid2 > * { min-width: 0; }
   .grid2 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
   .jobs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
   .scroll { overflow-x: auto; }
@@ -251,8 +253,8 @@ function renderRecent(d) {
 
 function renderPreviews(d) {
   if (!d.previews.length) return fill("previews", empty("Keine Vorschau aktiv. Sie startet, sobald ein PR im Review ist."));
-  fill("previews", el("table", {}, el("tbody", {}, d.previews.map((p) =>
-    el("tr", {}, el("td", {}, ref(p.repo, p.issue)), el("td", {}, link(p.link, p.link)), el("td", {}, badge(p.running ? ["läuft", "b-ok"] : ["gestoppt", "b-bad"])))))));
+  fill("previews", el("div", { class: "scroll" }, el("table", {}, el("tbody", {}, d.previews.map((p) =>
+    el("tr", {}, el("td", {}, ref(p.repo, p.issue)), el("td", {}, link(p.link, p.link)), el("td", {}, badge(p.running ? ["läuft", "b-ok"] : ["gestoppt", "b-bad"]))))))));
 }
 
 // Batterie des Factory-Rechners: Ladestand, Netzteil, Restzeit, Zustand des Akkus
