@@ -27,6 +27,9 @@
   section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
   section h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 10px; align-items: baseline; }
   section h2 small { color: var(--muted); font-weight: normal; }
+  /* Oben: laufende Phasen breit, System daneben. Unter 900 px untereinander. */
+  .top { display: grid; gap: 20px; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); align-items: start; }
+  @media (max-width: 900px) { .top { grid-template-columns: minmax(0, 1fr); } }
   .grid2 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
   .jobs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
   .scroll { overflow-x: auto; }
@@ -85,10 +88,19 @@
   </div>
 </header>
 <main>
+  <div class="top">
   <section>
     <h2>Gerade in Arbeit <small id="slots"></small></h2>
     <div id="jobs" class="jobs"></div>
   </section>
+  <section>
+    <h2>System</h2>
+    <div id="system"></div>
+    <div class="action"><button id="update-btn" type="button">Jetzt nach Updates suchen</button><span id="update-result"></span></div>
+    <div class="action"><button id="shutdown-btn" type="button" class="danger">Factory herunterfahren</button><span id="shutdown-result"></span></div>
+    <div id="shutdown-log"></div>
+  </section>
+  </div>
 
   <div class="grid2">
     <section>
@@ -108,19 +120,10 @@
     <div id="recent"></div>
   </section>
 
-  <div class="grid2">
-    <section>
-      <h2>Vorschauen</h2>
-      <div id="previews"></div>
-    </section>
-    <section>
-      <h2>System</h2>
-      <div id="system"></div>
-      <div class="action"><button id="update-btn" type="button">Jetzt nach Updates suchen</button><span id="update-result"></span></div>
-      <div class="action"><button id="shutdown-btn" type="button" class="danger">Factory herunterfahren</button><span id="shutdown-result"></span></div>
-      <div id="shutdown-log"></div>
-    </section>
-  </div>
+  <section>
+    <h2>Vorschauen</h2>
+    <div id="previews"></div>
+  </section>
 </main>
 
 <script>
