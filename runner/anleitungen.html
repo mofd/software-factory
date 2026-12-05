@@ -21,9 +21,9 @@
   header h1 { font-size: 18px; margin: 0; }
   header a { color: var(--accent); text-decoration: none; }
   .layout { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 24px; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
-  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
   nav { position: sticky; top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  nav h2 { font-size: 13px; color: var(--muted); margin: 0 0 8px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  nav summary { font-size: 13px; color: var(--muted); margin: 0 0 8px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; list-style: none; pointer-events: none; }
+  nav summary::-webkit-details-marker { display: none; }
   nav ul { list-style: none; margin: 0; padding: 0; }
   nav li { margin: 2px 0; }
   nav a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
@@ -62,6 +62,20 @@
   #results a.t { font-weight: 600; color: var(--accent); text-decoration: none; font-size: 16px; }
   #results .where { color: var(--muted); font-size: 13px; }
   #results .snip { margin: 4px 0 0; }
+  /* Handy: Das Menü steht über dem Text, scrollt mit und ist zugeklappt. Fest angeheftet würde es den Text verdecken. */
+  @media (max-width: 800px) {
+    header { padding: 12px 16px; }
+    .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 40px; gap: 12px; }
+    nav { position: static; }
+    nav summary { pointer-events: auto; cursor: pointer; margin: 0; padding: 4px 0; list-style: revert; }
+    nav summary::-webkit-details-marker { display: revert; }
+    nav details[open] summary { margin-bottom: 8px; }
+    nav .toc a, nav a { padding-top: 6px; padding-bottom: 6px; }
+    article, #results { padding-left: 14px; padding-right: 14px; }
+    article code { overflow-wrap: anywhere; }
+    article pre code { overflow-wrap: normal; }
+    article pre { padding: 36px 12px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -74,8 +88,10 @@
 </header>
 <div class="layout">
   <nav>
-    <h2>Anleitungen</h2>
-    {{nav}}
+    <details id="menu" open>
+      <summary>Anleitungen und Inhalt</summary>
+      {{nav}}
+    </details>
   </nav>
   <div>
   <section id="results" hidden aria-live="polite"></section>
@@ -92,6 +108,13 @@ if (toc) for (const h of document.querySelectorAll("article h2")) {
   const a = document.createElement("a"); a.href = `#${h.id}`; a.textContent = h.textContent;
   const li = document.createElement("li"); li.append(a); toc.append(li);
 }
+// Auf schmalen Bildschirmen ist das Menü zugeklappt, damit der Text gleich sichtbar ist
+const menu = document.getElementById("menu");
+const narrow = matchMedia("(max-width: 800px)");
+const fitMenu = () => { menu.open = !narrow.matches; };
+narrow.addEventListener("change", fitMenu);
+fitMenu();
+menu.addEventListener("click", (e) => { if (narrow.matches && e.target.closest("a")) menu.open = false; });
 // Kopier-Knopf an jedem Code-Block. Die Zwischenablage-API gibt es nur über HTTPS oder localhost,
 // deshalb der Weg über ein unsichtbares Textfeld als Ersatz.
 for (const pre of document.querySelectorAll("article pre")) {
