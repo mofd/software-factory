@@ -5,6 +5,7 @@
 #   factory-shutdown --no-poweroff   auslaufen lassen und Runner stoppen, Rechner bleibt an (Wartung)
 #   factory-shutdown --status        zeigen, worauf gewartet wird
 #   factory-shutdown --cancel        Auslaufen abbrechen, Factory arbeitet normal weiter
+#   factory-shutdown --now           ohne Warten stoppen und ausschalten (Akku-Schutz); laufende Phasen brechen ab
 #   factory-shutdown --foreground    wie ohne Option, wartet aber im eigenen Prozess (für systemd-run aus dem Dashboard)
 #
 # Ablauf: Die Datei <dataDir>/drain sagt dem Runner, keine neuen Phasen mehr zu starten. Laufende Phasen
@@ -90,9 +91,19 @@ case "${1:-}" in
     rm -f "$PIDFILE"
     systemctl is-active --quiet "$SERVICE" || systemctl start "$SERVICE"
     echo "Auslaufen abgebrochen. Die Factory arbeitet normal weiter."; exit 0 ;;
+  --now)
+    {
+      say "Sofort ausschalten, ohne auf laufende Phasen zu warten."
+      waiter_running && kill "$(cat "$PIDFILE")" 2>/dev/null
+      systemctl stop "$SERVICE"
+      rm -f "$DRAIN" "$PIDFILE"
+      say "Schalte den Rechner aus."
+      systemctl poweroff
+    } >> "$LOG" 2>&1
+    exit 0 ;;
   --wait) wait_and_stop "${2:-1}" >> "$LOG" 2>&1; exit 0 ;;   # intern
   ""|--no-poweroff|--foreground) ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 
 POWEROFF=1; [ "${1:-}" = "--no-poweroff" ] && POWEROFF=0

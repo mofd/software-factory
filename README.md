@@ -152,9 +152,24 @@ factory-shutdown --no-poweroff   # nur auslaufen lassen und Runner stoppen (Wart
 factory-shutdown --status        # worauf gewartet wird
 factory-shutdown --cancel        # abbrechen, Factory arbeitet weiter
 factory-shutdown --foreground    # wie ohne Option, wartet im eigenen Prozess (für systemd-run, nutzt das Dashboard)
+factory-shutdown --now           # ohne Warten stoppen und ausschalten, laufende Phasen brechen ab (Akku-Schutz)
 ```
 
 Die Factory startet keine neuen Phasen mehr, bringt die laufenden zu Ende und schaltet dann ab (spätestens nach `jobTimeoutMinutes` plus 15 Minuten). Nach dem Hochfahren macht sie bei den Issues dort weiter, wo sie stehen. Das Warten läuft vom Terminal gelöst, ein SSH-Abbruch stört es nicht. Verlauf: `/var/log/factory-shutdown.log`.
+
+### Akku-Schutz
+
+Läuft der Factory-Rechner ohne Netzteil, fährt der Runner ihn rechtzeitig herunter. Er prüft den Akku alle 30 Sekunden und handelt nach zwei Messungen in Folge.
+
+| Ladestand ohne Netzteil | Aktion |
+|---|---|
+| unter 10 % | `factory-shutdown`: Laufende Phasen enden zuerst, dann schaltet sich der Rechner aus. |
+| unter 5 % | `factory-shutdown --now`: Der Rechner schaltet sofort aus. Laufende Phasen brechen ab. |
+
+- Die Schwelle steht in `/etc/software-factory/config.json` als `"batteryShutdownPercent"` (Standard 10, erlaubt 0 bis 50, `0` = aus). Die zweite Stufe liegt bei der halben Schwelle.
+- Wenn du das Herunterfahren abbrichst, startet die erste Stufe erst nach dem nächsten Laden wieder. Die zweite Stufe bleibt aktiv.
+- Der Schutz arbeitet nur, solange der Runner läuft.
+- Im Log stehen `battery:shutdown` und `battery:poweroff`.
 
 ## Selbst-Update (optional)
 
