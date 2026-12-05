@@ -29,6 +29,11 @@
   section h2 small { color: var(--muted); font-weight: normal; }
   /* Laufende Phasen und Aufgaben bleiben flach, damit System und Kennzahlen ohne langes Scrollen sichtbar sind */
   .flat { max-height: 320px; overflow-y: auto; }
+  a.badge { text-decoration: none; cursor: pointer; }
+  /* Klick auf das Akku-Badge springt zu System und hebt den Bereich kurz hervor */
+  #system-bereich { scroll-margin-top: 16px; }
+  #system-bereich.hinweis { animation: hinweis 1.6s ease-out; }
+  @keyframes hinweis { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
   .grid2 { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
   .jobs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
   .scroll { overflow-x: auto; }
@@ -83,7 +88,7 @@
   </div>
   <div class="row">
     <span id="state" class="badge">lädt …</span>
-    <span id="battery" class="badge" hidden></span>
+    <a id="battery" class="badge" href="#system-bereich" hidden></a>
     <span class="meta" id="updated"></span>
   </div>
 </header>
@@ -100,7 +105,7 @@
   </div>
 
   <div class="grid2">
-    <section>
+    <section id="system-bereich">
       <h2>System</h2>
       <div id="system"></div>
       <div class="action"><button id="update-btn" type="button">Jetzt nach Updates suchen</button><span id="update-result"></span></div>
@@ -189,7 +194,7 @@ function renderHeader(d) {
     const onBattery = b.status === "Discharging" || b.acOnline === false;
     bat.className = `badge ${!onBattery ? "b-ok" : b.percent <= 20 ? "b-bad" : "b-warn"}`;
     bat.textContent = `${onBattery ? "🔋" : "🔌"} ${b.percent} %${b.status === "Charging" ? " lädt" : ""}`;
-    bat.title = `Batterie: ${batteryText(b)}`;
+    bat.title = `Batterie: ${batteryText(b)}. Klick zeigt den Bereich System.`;
   }
   fill("updated", offline ? `letzter Stand ${ago(d.updatedAt)}` : `Stand ${ago(d.updatedAt)}`);
 }
@@ -323,6 +328,14 @@ async function checkUpdate() {
   }
 }
 document.getElementById("update-btn").addEventListener("click", checkUpdate);
+
+// Akku-Badge: springt zu System und hebt den Bereich bei jedem Klick neu hervor
+document.getElementById("battery").addEventListener("click", (e) => {
+  e.preventDefault();
+  const box = document.getElementById("system-bereich");
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+  box.classList.remove("hinweis"); void box.offsetWidth; box.classList.add("hinweis");
+});
 
 // Herunterfahren: derselbe Ablauf wie factory-shutdown. Laufende Phasen enden zuerst, dann schaltet sich der Rechner aus.
 function renderShutdown(d) {
