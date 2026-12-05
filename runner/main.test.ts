@@ -615,3 +615,31 @@ test("Dashboard-Herunterfahren: Schnappschuss zeigt Start, Zeitgrenze und nur de
   delete process.env.FACTORY_SHUTDOWN_LOG;
   assert.equal(snap.runner.shutdown?.log.length, 2);
 });
+
+// ---------- Dashboard: Batterie ----------
+
+import { readBattery } from "./main.ts";
+
+test("Batterie: Ladung (µAh) oder Energie (µWh), Restzeit, Akku-Zustand; ohne Batterie null", () => {
+  const dir = tmp();
+  const put = (d: string, files: Record<string, string>) => {
+    mkdirSync(join(dir, d), { recursive: true });
+    for (const [f, v] of Object.entries(files)) writeFileSync(join(dir, d, f), v + "\n");
+  };
+  assert.equal(readBattery(dir), null, "leerer Ordner: kein Akku");
+  put("ADP1", { type: "Mains", online: "0" });
+  assert.equal(readBattery(dir), null, "nur Netzteil: kein Akku");
+  // Werte wie auf dem MacBook der Factory: Treiber meldet Ladung in µAh und Strom in µA
+  put("BAT0", { type: "Battery", status: "Discharging", capacity: "63", charge_now: "3611000", charge_full: "5262000",
+    charge_full_design: "5770000", current_now: "873000", cycle_count: "721" });
+  assert.deepEqual(readBattery(dir), { percent: 63, status: "Discharging", acOnline: false, minutesLeft: 248, healthPercent: 91, cycles: 721 });
+  // Andere Treiber melden Energie in µWh und Leistung in µW
+  put("BAT0", { status: "Charging", capacity: "50", energy_now: "30000000", energy_full: "60000000", energy_full_design: "60000000", power_now: "15000000", cycle_count: "0" });
+  put("ADP1", { online: "1" });
+  const b = readBattery(dir)!;
+  assert.equal(b.status, "Charging");
+  assert.equal(b.acOnline, true);
+  assert.equal(b.minutesLeft, 120, "voll in 2 Stunden");
+  assert.equal(b.cycles, null, "0 Zyklen heißt: unbekannt");
+  assert.equal(readBattery(join(dir, "fehlt")), null, "Ordner fehlt (Server ohne /sys)");
+});

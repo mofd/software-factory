@@ -238,6 +238,24 @@ function renderPreviews(d) {
     el("tr", {}, el("td", {}, ref(p.repo, p.issue)), el("td", {}, link(p.link, p.link)), el("td", {}, badge(p.running ? ["läuft", "b-ok"] : ["gestoppt", "b-bad"])))))));
 }
 
+// Batterie des Factory-Rechners: Ladestand, Netzteil, Restzeit, Zustand des Akkus
+const BAT_STATUS = { Charging: "lädt", Discharging: "entlädt", Full: "voll", "Not charging": "lädt nicht", Unknown: "Zustand unbekannt" };
+const hm = (min) => (min < 60 ? `${min} Min.` : `${Math.floor(min / 60)} Std. ${String(min % 60).padStart(2, "0")} Min.`);
+function batteryText(b) {
+  const parts = [`${b.percent} %`, BAT_STATUS[b.status] ?? b.status];
+  if (b.acOnline !== null) parts.push(b.acOnline ? "am Netzteil" : "ohne Netzteil");
+  if (b.minutesLeft !== null) parts.push(b.status === "Charging" ? `voll in ca. ${hm(b.minutesLeft)}` : `reicht noch ca. ${hm(b.minutesLeft)}`);
+  if (b.healthPercent !== null) parts.push(`Akku-Kapazität ${b.healthPercent} % vom Neuzustand`);
+  if (b.cycles !== null) parts.push(`${b.cycles} Ladezyklen`);
+  return parts.join(" · ");
+}
+// Ohne Netzteil geht der Rechner aus, wenn der Akku leer ist. Laufende Phasen enden dann als Fehlschlag.
+function batteryWarnings(b) {
+  if (!b || b.status !== "Discharging") return [];
+  if (b.percent <= 20) return [`Akku fast leer (${b.percent} %). Schließ das Netzteil an oder fahr die Factory herunter.`];
+  return [`Der Factory-Rechner läuft ohne Netzteil (${b.percent} %). Schließ das Netzteil an, damit laufende Phasen nicht abbrechen.`];
+}
+
 function renderSystem(d) {
   const r = d.runner;
   const models = ["check", "build", "accept", "improve"].map((p) => `${{ check: "Prüfung", build: "Bau", accept: "Abnahme", improve: "Verbesserung" }[p]}: ${r.models?.[p] ?? r.model}`).join(" · ");
@@ -250,9 +268,11 @@ function renderSystem(d) {
     ["Selbst-Update", r.autoUpdateMinutes ? `an, alle ${r.autoUpdateMinutes} Min. (nur gemergte PRs)` : "aus"],
     ["GitHub-Zugang", `Jobs: ${r.jobToken} · Verbesserung: ${r.improveToken}`],
     ["Runner läuft", `seit ${time(r.startedAt)}`],
+    ...(r.battery ? [["Batterie", batteryText(r.battery)]] : []),
   ];
   fill("system", el("dl", {}, items.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])),
-    ...r.tokenWarnings.map((w) => el("div", { class: "warnbox" }, w)));
+    ...r.tokenWarnings.map((w) => el("div", { class: "warnbox" }, w)),
+    ...batteryWarnings(r.battery).map((w) => el("div", { class: "warnbox" }, w)));
 }
 
 // Ergebnis der letzten Update-Prüfung als Satz. Die Regeln sind dieselben wie beim automatischen Update.
