@@ -5,7 +5,7 @@
 
 import {
   appendFileSync, closeSync, constants, existsSync, fchownSync, fstatSync, mkdirSync, openSync, readFileSync, readSync,
-  rmSync, statSync, writeFileSync, writeSync, chownSync,
+  readdirSync, rmSync, statSync, writeFileSync, writeSync, chownSync,
 } from "node:fs";
 import { join, posix } from "node:path";
 import { readRuns, summarize, type Run, type Summary } from "./stats.ts";
@@ -790,6 +790,7 @@ export type DashboardSnapshot = {
     startedAt: string; draining: string | null; updatePending: string | null; autoUpdateMinutes: number | null;
     updateCheck: UpdateCheckResult | null;
     shutdown: ShutdownInfo | null;
+    battery: Battery | null;
     maxParallel: number; workflow: string; model: string; models: Config["models"]; pollSeconds: number; jobTimeoutMinutes: number;
     jobToken: string; improveToken: string; tokenWarnings: string[];
   };
@@ -800,6 +801,46 @@ export type DashboardSnapshot = {
   recent: Run[];
   stats: { tage7: Summary; gesamt: Summary };
 };
+
+// Batterie des Factory-Rechners (Laptop). Der Runner liest sie aus /sys/class/power_supply, dafür braucht er
+// keine Zusatzprogramme. Ein Server ohne Batterie liefert null, das Dashboard zeigt dann nichts an.
+// Kernel-Treiber melden entweder Energie (µWh, µW) oder Ladung (µAh, µA). Beide Wege führen zu denselben Werten.
+
+export type Battery = {
+  percent: number; status: "Charging" | "Discharging" | "Full" | "Not charging" | "Unknown";
+  acOnline: boolean | null; minutesLeft: number | null; healthPercent: number | null; cycles: number | null;
+};
+
+export function readBattery(dir = process.env.FACTORY_POWER_SUPPLY_DIR ?? "/sys/class/power_supply"): Battery | null {
+  try {
+    const read = (d: string, f: string) => { try { return readFileSync(join(dir, d, f), "utf8").trim(); } catch { return null; } };
+    const num = (d: string, f: string) => { const v = read(d, f); return v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null; };
+    const names = readdirSync(dir);
+    const bat = names.find((n) => read(n, "type") === "Battery" && read(n, "scope") !== "Device");
+    if (!bat) return null;
+    const now = num(bat, "energy_now") ?? num(bat, "charge_now");
+    const full = num(bat, "energy_full") ?? num(bat, "charge_full");
+    const design = num(bat, "energy_full_design") ?? num(bat, "charge_full_design");
+    const rate = Math.abs(num(bat, "power_now") ?? num(bat, "current_now") ?? 0);
+    const cap = num(bat, "capacity") ?? (now !== null && full ? Math.round((now / full) * 100) : null);
+    if (cap === null) return null;
+    const raw = read(bat, "status");
+    const status = (["Charging", "Discharging", "Full", "Not charging"] as const).find((x) => x === raw) ?? "Unknown";
+    const ac = names.filter((n) => read(n, "type") === "Mains").map((n) => num(n, "online"));
+    // Restzeit nur mit messbarem Verbrauch; kurz nach dem Umstecken schwankt der Wert stark
+    let minutesLeft: number | null = null;
+    if (rate > 0 && now !== null && full !== null) {
+      if (status === "Discharging") minutesLeft = Math.round((now / rate) * 60);
+      else if (status === "Charging") minutesLeft = Math.round(((full - now) / rate) * 60);
+    }
+    return {
+      percent: Math.max(0, Math.min(100, Math.round(cap))), status,
+      acOnline: ac.length ? ac.some((v) => v === 1) : null, minutesLeft,
+      healthPercent: full !== null && design ? Math.round((full / design) * 100) : null,
+      cycles: num(bat, "cycle_count") && num(bat, "cycle_count")! > 0 ? num(bat, "cycle_count") : null,
+    };
+  } catch { return null; }
+}
 
 const dash = {
   issues: new Map<string, DashIssue[]>(),
@@ -826,6 +867,7 @@ export function buildSnapshot(cfg: Config, parts: {
       autoUpdateMinutes: cfg.autoUpdate?.everyMinutes ?? null,
       updateCheck: lastUpdateResult,
       shutdown: shutdownInfo(cfg),
+      battery: readBattery(),
       maxParallel: cfg.maxParallel, workflow: cfg.workflow, model: cfg.model, models: cfg.models,
       pollSeconds: cfg.pollSeconds, jobTimeoutMinutes: cfg.jobTimeoutMinutes,
       jobToken: tokenSource("job"), improveToken: tokenSource("improve"), tokenWarnings: dash.tokenWarnings,

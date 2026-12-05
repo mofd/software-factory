@@ -127,7 +127,7 @@ Die Factory zeigt ihren Zustand im Browser: `http://<preview.host>:4000`, Login 
 | Kennzahlen | dieselben Zahlen wie `factory-stats`, für 7 Tage oder gesamt |
 | Letzte Läufe | die 25 neuesten Läufe mit Ergebnis, Dauer, Modell und Kosten |
 | Vorschauen | Links auf die laufenden Vorschauen |
-| System | Version, Workflow, Modelle, Selbst-Update, GitHub-Zugang, Token-Warnungen; Hinweis beim Auslaufen (Shutdown, Update) |
+| System | Version, Workflow, Modelle, Selbst-Update, GitHub-Zugang, Batterie (bei einem Laptop), Token- und Akku-Warnungen; Hinweis beim Auslaufen (Shutdown, Update) |
 
 Der Link **Anleitungen** oben im Dashboard öffnet alle Anleitungen zur Nutzung als Hilfeseite: Übersicht ([docs/anleitungen.md](docs/anleitungen.md)), neues Projekt, Pocock-Workflow und die englische STE-Fassung. Der Runner rendert dafür nur die Dateien aus der Liste `GUIDES` in `runner/main.ts`. Links auf andere Dateien im Repo führen auf GitHub. Das Suchfeld oben durchsucht alle Anleitungen. Den Suchindex liefert der Runner unter `/anleitungen/suche.json`, gesucht wird im Browser.
 

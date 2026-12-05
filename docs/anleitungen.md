@@ -56,9 +56,11 @@ Das Dashboard aktualisiert sich alle 10 Sekunden. Es zeigt diese Bereiche:
 | Kennzahlen | Laufzeiten, Rückfragen und Abnahmequote für 7 Tage oder gesamt |
 | Letzte Läufe | die 25 neuesten Läufe mit Ergebnis, Dauer, Modell und Kosten |
 | Vorschauen | Links auf die laufenden Vorschauen der PRs |
-| System | Version, Modelle, Selbst-Update, GitHub-Zugang und Warnungen |
+| System | Version, Modelle, Selbst-Update, GitHub-Zugang, Batterie und Warnungen |
 
-Wenn unter **System** ein gelber Kasten steht, gibt es ein Problem mit einem Token. Lies dann [6. GitHub-Tokens für die Container anlegen](#6-github-tokens-für-die-container-anlegen).
+Die Zeile **Batterie** zeigt Ladestand, Netzteil, Restzeit und den Zustand des Akkus. Der Factory-Rechner ist ein Laptop. Wenn er ohne Netzteil läuft, steht unter **System** ein gelber Hinweis. Schließ dann das Netzteil an. Sonst geht der Rechner aus, wenn der Akku leer ist, und laufende Phasen brechen ab.
+
+Wenn unter **System** ein anderer gelber Kasten steht, gibt es ein Problem mit einem Token. Lies dann [6. GitHub-Tokens für die Container anlegen](#6-github-tokens-für-die-container-anlegen).
 
 ---
 
