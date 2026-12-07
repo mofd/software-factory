@@ -33,6 +33,7 @@ Mit den Pfeiltasten wählst du einen Treffer, mit `Enter` öffnest du ihn. Die S
 | Playbook und Skills verbessern lassen | [10. Verbesserungs-Lauf starten](#10-verbesserungs-lauf-starten) |
 | den Factory-Rechner ausschalten | [11. Factory-Rechner ausschalten](#11-factory-rechner-ausschalten) |
 | einen Fehler finden | [12. Wenn etwas hakt](#12-wenn-etwas-hakt) |
+| die verschlüsselte Platte ohne Passphrase entsperren | [13. Verschlüsselte Platte mit USB-Stick entsperren](#13-verschlüsselte-platte-mit-usb-stick-entsperren) |
 
 ---
 
@@ -423,7 +424,7 @@ Die Factory startet keine neuen Phasen mehr. Sie lässt die laufenden Phasen fer
 
 Schließ das Netzteil an, bevor du den Rechner wieder einschaltest. Sonst schaltet er sich nach etwa einer Minute erneut aus.
 
-Nach dem Einschalten startet die Factory von selbst. Sie macht jedes Issue an seinem Status weiter. Mehr dazu steht in [Teil E der Projekt-Anleitung](neues-projekt.md#teil-e-factory-rechner-sicher-ausschalten).
+Nach dem Einschalten startet die Factory von selbst. Ist die Platte verschlüsselt, brauchst du dazu den USB-Stick oder die Passphrase ([13. Verschlüsselte Platte mit USB-Stick entsperren](#13-verschlüsselte-platte-mit-usb-stick-entsperren)). Sie macht jedes Issue an seinem Status weiter. Mehr dazu steht in [Teil E der Projekt-Anleitung](neues-projekt.md#teil-e-factory-rechner-sicher-ausschalten).
 
 ---
 
@@ -445,3 +446,208 @@ Häufige Fälle:
 | Ein Lauf steht auf `factory:failed`. | Lies den Fehlerkommentar im Issue. Schreib dann einen Kommentar ins Issue. Die Factory versucht es erneut. |
 | Das Dashboard zeigt „Runner nicht erreichbar“. | Prüf den Dienst: `ssh factory 'systemctl is-active software-factory'`. Erwartet: `active`. |
 | Das Dashboard lädt gar nicht. | Prüf, ob der Factory-Rechner läuft: `ssh factory uptime`. |
+
+---
+
+## 13. Verschlüsselte Platte mit USB-Stick entsperren
+
+Die Platte des Factory-Rechners ist mit LUKS verschlüsselt. Ohne Schutz fragt der Rechner bei jedem Start nach der Passphrase. Mit einem USB-Stick entsperrt er sich selbst.
+
+Begriffe in dieser Anleitung:
+
+| Name | Bedeutung |
+|---|---|
+| **Factory-Rechner** | der Rechner mit der verschlüsselten Platte (SSH-Alias `factory`) |
+| **Mac** | dein Rechner, von dem aus du dich verbindest |
+
+Auf dem Stick liegt eine Schlüssel-Datei. Deine Passphrase bleibt als zweiter Schlüssel erhalten.
+
+| Beim Einschalten | Ergebnis |
+|---|---|
+| Stick steckt | Der Factory-Rechner entsperrt die Platte ohne Passphrase. |
+| Stick fehlt | Der Bildschirm fragt etwa 15 Sekunden später nach der Passphrase. |
+
+> **Achtung:** Wer den Stick hat, kann die Platte entsperren. Zieh den Stick nach dem Start ab. Bewahr ihn getrennt vom Factory-Rechner auf, zum Beispiel am Schlüsselbund.
+
+> **Risiko:** Ein Fehler in `/etc/crypttab` oder im Startabbild kann den Start verhindern. Die Platte und die Passphrase bleiben dabei unverändert. Im Notfall brauchst du einen Live-USB-Stick mit Ubuntu. Richte das nur ein, wenn du am Gerät sitzt.
+
+### 13.1 Einrichten
+
+Alle Befehle für den Factory-Rechner laufen im Terminal nach `ssh factory`. Der Prompt zeigt dann `software-factory`. Das Chat-Eingabefeld von Claude Code führt Befehle auf dem Mac aus, nicht auf dem Factory-Rechner.
+
+**Teil A: Vorher prüfen und sichern**
+
+1. **[Mac]** Verbinde dich mit dem Factory-Rechner:
+   ```bash
+   ssh factory
+   ```
+2. **[Factory-Rechner]** Prüf, dass deine Passphrase funktioniert. Erwartet: „Passphrase OK“.
+   ```bash
+   sudo cryptsetup open --test-passphrase /dev/sda3 && echo "Passphrase OK"
+   ```
+3. **[Factory-Rechner]** Sichere den Header der Platte. Ohne ihn ist die Platte bei einem Fehler unrettbar.
+   ```bash
+   sudo cryptsetup luksHeaderBackup /dev/sda3 --header-backup-file /home/mofd/luks-header.img
+   ```
+4. **[Factory-Rechner]** Gib dir die Rechte an der Datei:
+   ```bash
+   sudo chown mofd /home/mofd/luks-header.img
+   ```
+5. **[Mac]** Öffne ein zweites Terminal-Fenster. Kopiere die Sicherung auf den Mac:
+   ```bash
+   scp factory:luks-header.img ~/luks-header-factory.img
+   ```
+6. **[Factory-Rechner]** Lösche die Kopie auf dem Factory-Rechner:
+   ```bash
+   shred -u /home/mofd/luks-header.img
+   ```
+
+**Teil B: Stick vorbereiten und Schlüssel anlegen**
+
+7. **[Factory-Rechner, am Gerät]** Steck den Stick in den Factory-Rechner.
+8. **[Factory-Rechner]** Such den Namen des Sticks. Er heißt meist `sdb`. Die Systemplatte heißt `sda`. Fass `sda` nie an.
+   ```bash
+   lsblk -o NAME,SIZE,FSTYPE,LABEL
+   ```
+9. **[Factory-Rechner]** Formatiere den Stick. Das löscht alles darauf. Ersetz `sdb1`, wenn dein Stick anders heißt.
+   ```bash
+   sudo mkfs.ext4 -L factorykey /dev/sdb1
+   ```
+10. **[Factory-Rechner]** Binde den Stick ein:
+    ```bash
+    sudo mkdir -p /mnt/usb && sudo mount /dev/sdb1 /mnt/usb
+    ```
+11. **[Factory-Rechner]** Erzeuge die Schlüssel-Datei:
+    ```bash
+    sudo dd if=/dev/urandom of=/mnt/usb/factory.key bs=512 count=8 && sudo chmod 400 /mnt/usb/factory.key
+    ```
+12. **[Factory-Rechner]** Trag die Datei als zusätzlichen Schlüssel ein. Der Befehl fragt nach deiner Passphrase.
+    ```bash
+    sudo cryptsetup luksAddKey /dev/sda3 /mnt/usb/factory.key
+    ```
+13. **[Factory-Rechner]** Prüf, dass der Stick-Schlüssel funktioniert. Erwartet: „Stick-Schlüssel OK“.
+    ```bash
+    sudo cryptsetup open --test-passphrase --key-file /mnt/usb/factory.key /dev/sda3 && echo "Stick-Schlüssel OK"
+    ```
+14. **[Factory-Rechner]** Lies die UUID des Sticks ab und notier sie:
+    ```bash
+    sudo blkid -s UUID -o value /dev/sdb1
+    ```
+15. **[Factory-Rechner]** Löse den Stick:
+    ```bash
+    sudo umount /mnt/usb
+    ```
+
+Fehlt in Schritt 2 oder 13 das „OK“, brich ab.
+
+**Teil C: Skript und Start umstellen**
+
+16. **[Factory-Rechner]** Sichere `crypttab` und das Startabbild:
+    ```bash
+    sudo cp /etc/crypttab /etc/crypttab.vor-stick && sudo cp /boot/initrd.img-$(uname -r) /boot/initrd.img-$(uname -r).alt
+    ```
+17. **[Factory-Rechner]** Lege das Start-Skript an. Es probiert zuerst den Stick und fragt sonst nach der Passphrase.
+    ```bash
+    sudo tee /usr/local/sbin/factory-key >/dev/null <<'EOF'
+    #!/bin/sh
+    # $1 ist das Feld "Schlüssel" aus /etc/crypttab: <Gerät>:<Pfad>:<Wartezeit>
+    if /lib/cryptsetup/scripts/passdev "$1"; then exit 0; fi
+    echo "Kein Stick gefunden. Gib die Passphrase ein." >&2
+    exec /lib/cryptsetup/askpass "Passphrase für $CRYPTTAB_NAME: "
+    EOF
+    ```
+18. **[Factory-Rechner]** Mach das Skript ausführbar:
+    ```bash
+    sudo chmod 755 /usr/local/sbin/factory-key
+    ```
+19. **[Factory-Rechner]** Lege den Hook an. Er kopiert `passdev` ins Startabbild.
+    ```bash
+    sudo tee /etc/initramfs-tools/hooks/factory-passdev >/dev/null <<'EOF'
+    #!/bin/sh
+    PREREQ="cryptroot"
+    prereqs() { echo "$PREREQ"; }
+    case "$1" in prereqs) prereqs; exit 0 ;; esac
+    . /usr/share/initramfs-tools/hook-functions
+    copy_exec /lib/cryptsetup/scripts/passdev
+    EOF
+    ```
+20. **[Factory-Rechner]** Mach den Hook ausführbar:
+    ```bash
+    sudo chmod 755 /etc/initramfs-tools/hooks/factory-passdev
+    ```
+21. **[Factory-Rechner]** Öffne `/etc/crypttab`:
+    ```bash
+    sudo nano /etc/crypttab
+    ```
+22. **[Factory-Rechner]** Ändere die Zeile von `dm_crypt-0` auf **eine** Zeile. Behalte den Wert nach `UUID=` (`<LUKS-UUID>`). Setz für `<STICK-UUID>` den Wert aus Schritt 14 ein.
+    ```text
+    dm_crypt-0 UUID=<LUKS-UUID> /dev/disk/by-uuid/<STICK-UUID>:/factory.key:10 luks,noauto,keyscript=/usr/local/sbin/factory-key
+    ```
+23. **[Factory-Rechner]** Speichere mit `Strg+O`, `Enter` und beende mit `Strg+X`.
+24. **[Factory-Rechner]** Baue das Startabbild neu:
+    ```bash
+    sudo update-initramfs -u -k all
+    ```
+25. **[Factory-Rechner]** Prüf das Startabbild. Die Ausgabe muss `factory-key`, `passdev` und `askpass` enthalten. Fehlt eine Zeile, starte den Factory-Rechner **nicht** neu.
+    ```bash
+    sudo lsinitramfs /boot/initrd.img-$(uname -r) | grep -E "factory-key|passdev|askpass"
+    ```
+
+**Teil D: Testen**
+
+26. **[Factory-Rechner]** Starte mit Stick neu. Die Verbindung bricht ab.
+    ```bash
+    sudo reboot
+    ```
+27. **[Mac]** Warte etwa eine Minute. Verbinde dich dann wieder. Das klappt nur, wenn der Factory-Rechner ohne Passphrase hochgefahren ist.
+    ```bash
+    ssh factory
+    ```
+28. **[Factory-Rechner, am Gerät]** Zieh den Stick ab.
+29. **[Factory-Rechner]** Starte ohne Stick neu:
+    ```bash
+    sudo reboot
+    ```
+30. **[Factory-Rechner, am Gerät]** Warte etwa 15 Sekunden. Der Bildschirm zeigt „Passphrase für dm_crypt-0:“. Tipp die Passphrase auf der Tastatur des Factory-Rechners und drück `Enter`.
+
+Zeigt der Bildschirm nach Schritt 30 etwas anderes, steht der Weg zurück in 13.3.
+
+### 13.2 Wartezeit nach dem Start
+
+Der Start meldet sich erst nach etwa 90 Sekunden als abgeschlossen. `systemd` hält den Schlüssel-Pfad in `/etc/crypttab` für ein Gerät und wartet darauf. Im Journal steht dazu `Timed out waiting for device … factory.key`.
+
+Das hat keine Folgen im Alltag:
+
+- Der Runner läuft etwa 25 Sekunden nach dem Einschalten.
+- SSH antwortet nach etwa 50 Sekunden.
+- `systemd-analyze` meldet „Bootup is not yet finished“, bis die 90 Sekunden vorbei sind. Frag den Wert danach noch einmal ab.
+
+### 13.3 Zurück zum alten Stand
+
+Zeigt der Bildschirm nach dem Neustart keine Abfrage, nutz diese Reihenfolge:
+
+1. **[Factory-Rechner, am Gerät]** Steck den Stick ein. Halte den Einschaltknopf etwa fünf Sekunden gedrückt, bis der Rechner aus ist. Schalte ihn wieder ein. Mit Stick startet er ohne Passphrase.
+2. **[Factory-Rechner]** Setz die alte Konfiguration ein:
+   ```bash
+   sudo cp /etc/crypttab.vor-stick /etc/crypttab && sudo rm -f /etc/initramfs-tools/hooks/factory-passdev && sudo update-initramfs -u -k all
+   ```
+3. **[Factory-Rechner]** Starte neu. Der Rechner fragt danach wieder bei jedem Start nach der Passphrase.
+
+Startet der Rechner auch mit Stick nicht, brauchst du den Live-USB-Stick. Öffne damit die Platte und stell `/etc/crypttab` aus `crypttab.vor-stick` wieder her.
+
+### 13.4 Passphrase ändern
+
+Ändere die Passphrase, wenn jemand sie gesehen haben könnte. Der Stick-Schlüssel bleibt davon unberührt.
+
+1. **[Factory-Rechner]** Starte die Änderung. Der Befehl fragt nach der alten und zweimal nach der neuen Passphrase.
+   ```bash
+   sudo cryptsetup luksChangeKey /dev/sda3
+   ```
+
+Entferne die Passphrase nie mit `luksKillSlot` oder `luksRemoveKey`. Sie ist dein Notweg, wenn der Stick fehlt.
+
+### 13.5 Anderen Stick benutzen
+
+1. **[Factory-Rechner]** Wiederhol Teil B mit dem neuen Stick (Schritte 7 bis 15).
+2. **[Factory-Rechner]** Ersetz in `/etc/crypttab` die `<STICK-UUID>` durch die UUID des neuen Sticks (Schritt 21 bis 23).
+3. **[Factory-Rechner]** Bau das Startabbild neu (Schritt 24) und teste (Teil D).
